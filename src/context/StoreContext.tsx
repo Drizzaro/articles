@@ -4,6 +4,7 @@ import {
   BrandRecord,
   CategoryRecord,
   ContactSubmission,
+  FirestoreConnectionConfig,
   MediaAsset,
   SlugRedirectRecord,
   SubscriberRecord,
@@ -93,6 +94,22 @@ interface StoreContextValue {
     currentCode: string,
     newCode: string
   ) => Promise<{ ok: boolean; error?: string }>;
+  getFirestoreStatus: () => Promise<{
+    connection: FirestoreConnectionConfig | null;
+    envTarget: { projectId: string; databaseId: string; consoleUrl: string } | null;
+    provisionedTarget: { projectId: string; databaseId: string } | null;
+    hasServerCredentials: boolean;
+    error?: string;
+  }>;
+  testFirestoreLink: (
+    link: string,
+    databaseId?: string
+  ) => Promise<{ ok: boolean; result?: FirestoreConnectionConfig; error?: string }>;
+  saveFirestoreLink: (
+    link: string,
+    databaseId?: string
+  ) => Promise<{ ok: boolean; connection?: FirestoreConnectionConfig; error?: string }>;
+  disconnectFirestore: () => Promise<{ ok: boolean; error?: string }>;
   logoutAdmin: () => Promise<void>;
   refreshPublicData: () => Promise<void>;
   refreshAdminData: () => Promise<void>;
@@ -363,6 +380,72 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   };
 
+  const getFirestoreStatus: StoreContextValue['getFirestoreStatus'] = async () => {
+    try {
+      const res = await apiFetch('/api/admin/firestore');
+      const data = await readJsonSafe(res);
+      if (!res.ok) {
+        return {
+          connection: null,
+          envTarget: null,
+          provisionedTarget: null,
+          hasServerCredentials: false,
+          error: (data.error as string) || 'Could not load Firestore settings.',
+        };
+      }
+      return {
+        connection: (data.connection as FirestoreConnectionConfig | null) ?? null,
+        envTarget:
+          (data.envTarget as { projectId: string; databaseId: string; consoleUrl: string } | null) ??
+          null,
+        provisionedTarget:
+          (data.provisionedTarget as { projectId: string; databaseId: string } | null) ?? null,
+        hasServerCredentials: Boolean(data.hasServerCredentials),
+      };
+    } catch {
+      return {
+        connection: null,
+        envTarget: null,
+        provisionedTarget: null,
+        hasServerCredentials: false,
+        error: 'Unable to reach /api/admin/firestore.',
+      };
+    }
+  };
+
+  const testFirestoreLink: StoreContextValue['testFirestoreLink'] = async (link, databaseId) => {
+    const res = await apiFetch('/api/admin/firestore/test', {
+      method: 'POST',
+      body: JSON.stringify({ link, databaseId }),
+    });
+    const data = await readJsonSafe(res);
+    if (!res.ok) {
+      return { ok: false, error: (data.error as string) || 'Connection test failed.' };
+    }
+    return { ok: true, result: data as unknown as FirestoreConnectionConfig };
+  };
+
+  const saveFirestoreLink: StoreContextValue['saveFirestoreLink'] = async (link, databaseId) => {
+    const res = await apiFetch('/api/admin/firestore', {
+      method: 'PUT',
+      body: JSON.stringify({ link, databaseId }),
+    });
+    const data = await readJsonSafe(res);
+    if (!res.ok) {
+      return { ok: false, error: (data.error as string) || 'Could not save Firestore link.' };
+    }
+    return { ok: true, connection: data.connection as FirestoreConnectionConfig };
+  };
+
+  const disconnectFirestore: StoreContextValue['disconnectFirestore'] = async () => {
+    const res = await apiFetch('/api/admin/firestore', { method: 'DELETE' });
+    const data = await readJsonSafe(res);
+    if (!res.ok) {
+      return { ok: false, error: (data.error as string) || 'Could not disconnect Firestore.' };
+    }
+    return { ok: true };
+  };
+
   const logoutAdmin = async () => {
     if (sessionToken) {
       await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
@@ -584,6 +667,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setupAccessCode,
         loginWithCode,
         changeAccessCode,
+        getFirestoreStatus,
+        testFirestoreLink,
+        saveFirestoreLink,
+        disconnectFirestore,
         logoutAdmin,
         refreshPublicData,
         refreshAdminData,

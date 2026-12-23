@@ -142,6 +142,15 @@ export type PublicRoute =
   | { view: 'privacy' }
   | { view: 'terms' };
 
+export interface FirestoreConnectionConfig {
+  projectId: string;
+  databaseId: string;
+  consoleUrl: string;
+  lastStatus: 'untested' | 'connected' | 'protected' | 'not_found' | 'error';
+  lastMessage: string;
+  lastCheckedAt?: string;
+}
+
 export type AdminSection =
   | 'overview'
   | 'articles'
@@ -154,6 +163,7 @@ export type AdminSection =
   | 'inbox'
   | 'subscribers'
   | 'redirects'
+  | 'database'
   | 'admins'
   | 'seo'
   | 'settings';

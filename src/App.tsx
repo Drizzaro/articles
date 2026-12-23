@@ -14,6 +14,7 @@ import {
   AdminAdminsPanel,
   AdminBrandsPanel,
   AdminCategoriesPanel,
+  AdminFirestorePanel,
   AdminInboxPanel,
   AdminMediaPanel,
   AdminRedirectsPanel,
@@ -40,6 +41,7 @@ function parseHashRoute(): AppRoute {
       'inbox',
       'subscribers',
       'redirects',
+      'database',
       'admins',
       'seo',
       'settings',
@@ -161,6 +163,7 @@ function AppRouter() {
         {section === 'inbox' && <AdminInboxPanel />}
         {section === 'subscribers' && <AdminSubscribersPanel />}
         {section === 'redirects' && <AdminRedirectsPanel onNavigate={navigate} />}
+        {section === 'database' && <AdminFirestorePanel />}
         {section === 'admins' && <AdminAdminsPanel />}
         {section === 'seo' && <AdminSeoSettingsPanel />}
         {section === 'settings' && <AdminWebsiteSettingsPanel />}

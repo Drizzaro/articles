@@ -3,15 +3,18 @@ import {
   ArrowRightLeft,
   Check,
   Copy,
+  Database,
   Download,
   ExternalLink,
+  Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import { AppRoute, BrandRecord, CategoryRecord } from '../../types';
+import { AppRoute, BrandRecord, CategoryRecord, FirestoreConnectionConfig } from '../../types';
 import { formatBytes, formatDisplayDateTime } from '../../lib/slug';
 import { buildRobotsTxt, buildSitemapXml } from '../../lib/seo';
 import { MediaImage } from '../../components/MediaImage';
@@ -1075,6 +1078,375 @@ export function AdminAdminsPanel() {
               </button>
             </div>
           </form>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export function AdminFirestorePanel() {
+  const {
+    getFirestoreStatus,
+    testFirestoreLink,
+    saveFirestoreLink,
+    disconnectFirestore,
+  } = useStore();
+
+  const [loading, setLoading] = useState(true);
+  const [linkInput, setLinkInput] = useState('');
+  const [databaseIdInput, setDatabaseIdInput] = useState('');
+  const [connection, setConnection] = useState<FirestoreConnectionConfig | null>(null);
+  const [envTarget, setEnvTarget] = useState<{
+    projectId: string;
+    databaseId: string;
+    consoleUrl: string;
+  } | null>(null);
+  const [provisionedTarget, setProvisionedTarget] = useState<{
+    projectId: string;
+    databaseId: string;
+  } | null>(null);
+  const [hasServerCredentials, setHasServerCredentials] = useState(false);
+  const [busy, setBusy] = useState<'test' | 'save' | 'disconnect' | null>(null);
+  const [feedback, setFeedback] = useState<{
+    tone: 'success' | 'warning' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const data = await getFirestoreStatus();
+      if (!active) return;
+      setConnection(data.connection);
+      setEnvTarget(data.envTarget);
+      setProvisionedTarget(data.provisionedTarget);
+      setHasServerCredentials(data.hasServerCredentials);
+      if (data.connection) {
+        setLinkInput(data.connection.consoleUrl);
+        setDatabaseIdInput(data.connection.databaseId);
+      } else if (data.envTarget) {
+        setLinkInput(data.envTarget.consoleUrl);
+        setDatabaseIdInput(data.envTarget.databaseId);
+      }
+      if (data.error) {
+        setFeedback({ tone: 'error', text: data.error });
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const statusBadge = (status: FirestoreConnectionConfig['lastStatus']) => {
+    switch (status) {
+      case 'connected':
+        return {
+          label: 'Connected',
+          cls: 'bg-success-container text-on-success-container',
+        };
+      case 'protected':
+        return {
+          label: 'Online · Rules Active',
+          cls: 'bg-warning-container text-on-warning-container',
+        };
+      case 'not_found':
+        return {
+          label: 'Not Found',
+          cls: 'bg-error-container text-on-error-container',
+        };
+      case 'error':
+        return {
+          label: 'Connection Error',
+          cls: 'bg-error-container text-on-error-container',
+        };
+      default:
+        return {
+          label: 'Untested',
+          cls: 'bg-surface-container text-on-surface',
+        };
+    }
+  };
+
+  const handleTest = async () => {
+    setFeedback(null);
+    setBusy('test');
+    try {
+      const res = await testFirestoreLink(linkInput, databaseIdInput);
+      if (!res.ok || !res.result) {
+        setFeedback({ tone: 'error', text: res.error || 'Connection test failed.' });
+        return;
+      }
+      const tone =
+        res.result.lastStatus === 'connected'
+          ? 'success'
+          : res.result.lastStatus === 'protected'
+          ? 'warning'
+          : 'error';
+      setFeedback({ tone, text: res.result.lastMessage });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleConnect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    setBusy('save');
+    try {
+      const res = await saveFirestoreLink(linkInput, databaseIdInput);
+      if (!res.ok || !res.connection) {
+        setFeedback({ tone: 'error', text: res.error || 'Could not save Firestore link.' });
+        return;
+      }
+      setConnection(res.connection);
+      setLinkInput(res.connection.consoleUrl);
+      setDatabaseIdInput(res.connection.databaseId);
+      const tone =
+        res.connection.lastStatus === 'connected'
+          ? 'success'
+          : res.connection.lastStatus === 'protected'
+          ? 'warning'
+          : 'error';
+      setFeedback({ tone, text: res.connection.lastMessage });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    setFeedback(null);
+    setBusy('disconnect');
+    try {
+      const res = await disconnectFirestore();
+      if (!res.ok) {
+        setFeedback({ tone: 'error', text: res.error || 'Could not disconnect Firestore.' });
+        return;
+      }
+      setConnection(null);
+      setLinkInput('');
+      setDatabaseIdInput('');
+      setFeedback({ tone: 'success', text: 'Firestore link removed.' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="flex flex-col flex-1">
+      <ModuleHeader
+        title="Firestore Database Connection"
+        subtitle="Paste your Firebase Console URL, Firestore API link, or Project ID to test and connect"
+      />
+      <main className="p-4 md:p-8 flex flex-col gap-6 max-w-3xl">
+        {loading ? (
+          <div className="bg-surface border border-outline-variant rounded p-8 flex items-center gap-3 text-sm text-on-surface-variant">
+            <Loader2 className="w-4 h-4 animate-spin text-primary" />
+            <span>Loading Firestore connection status…</span>
+          </div>
+        ) : (
+          <>
+            {/* Active Status Summary */}
+            <section className="bg-surface border border-outline-variant rounded p-6 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Database className="w-4 h-4 text-primary" />
+                  <h2 className="font-headline text-base font-bold text-on-surface">
+                    Current Connection
+                  </h2>
+                </div>
+                {connection ? (
+                  <span
+                    className={`px-2 py-0.5 rounded-sm text-[11px] font-bold ${
+                      statusBadge(connection.lastStatus).cls
+                    }`}
+                  >
+                    {statusBadge(connection.lastStatus).label}
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-sm text-[11px] font-bold bg-surface-container text-on-surface-variant">
+                    Not Linked
+                  </span>
+                )}
+              </div>
+
+              {connection ? (
+                <div className="flex flex-col gap-2 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <span className="text-on-surface-variant block">Project ID</span>
+                      <span className="font-mono font-semibold text-on-surface">
+                        {connection.projectId}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-on-surface-variant block">Database ID</span>
+                      <span className="font-mono font-semibold text-on-surface">
+                        {connection.databaseId}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-on-surface-variant leading-relaxed">{connection.lastMessage}</p>
+                  <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-outline-variant">
+                    <a
+                      href={connection.consoleUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      <span>Open in Firebase Console</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                    {connection.lastCheckedAt && (
+                      <span className="text-[11px] text-on-surface-variant tabular-nums">
+                        Checked {formatDisplayDateTime(connection.lastCheckedAt)}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={handleDisconnect}
+                      className="ml-auto text-xs font-semibold text-error hover:underline disabled:opacity-50 cursor-pointer"
+                    >
+                      Disconnect
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-on-surface-variant leading-relaxed">
+                  No Firestore link saved yet. Paste your Firebase Console Firestore URL or Project
+                  ID below to test reachability and link it here.
+                </p>
+              )}
+            </section>
+
+            {/* Link Form */}
+            <form
+              onSubmit={handleConnect}
+              className="bg-surface border border-outline-variant rounded p-6 flex flex-col gap-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-2">
+                <h2 className="font-headline text-base font-bold text-on-surface">
+                  Connect Firestore Link
+                </h2>
+                {provisionedTarget && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLinkInput(
+                        `https://console.firebase.google.com/project/${provisionedTarget.projectId}/firestore/databases/${provisionedTarget.databaseId}/data`
+                      );
+                      setDatabaseIdInput(provisionedTarget.databaseId);
+                      setFeedback(null);
+                    }}
+                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    Use Provisioned Project ({provisionedTarget.projectId})
+                  </button>
+                )}
+              </div>
+
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-on-surface">
+                  Firestore Link or Firebase Project ID *
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={linkInput}
+                  onChange={(e) => setLinkInput(e.target.value)}
+                  placeholder="https://console.firebase.google.com/project/your-project/firestore/databases/(default)/data"
+                  className="px-3 py-2 bg-surface border border-outline-variant rounded font-mono text-xs focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+                <span className="text-[11px] text-on-surface-variant">
+                  Accepts a Firebase Console URL, a{' '}
+                  <span className="font-mono">firestore.googleapis.com</span> API URL, or a bare
+                  Project ID.
+                </span>
+              </label>
+
+              <label className="flex flex-col gap-1 max-w-sm">
+                <span className="text-xs font-semibold text-on-surface">
+                  Database ID (optional)
+                </span>
+                <input
+                  type="text"
+                  value={databaseIdInput}
+                  onChange={(e) => setDatabaseIdInput(e.target.value)}
+                  placeholder="(default)"
+                  className="px-3 py-2 bg-surface border border-outline-variant rounded font-mono text-xs focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </label>
+
+              {feedback && (
+                <div
+                  className={`px-3.5 py-2.5 rounded-sm border text-xs font-medium ${
+                    feedback.tone === 'success'
+                      ? 'bg-success-container text-on-success-container border-success/20'
+                      : feedback.tone === 'warning'
+                      ? 'bg-warning-container text-on-warning-container border-warning/20'
+                      : 'bg-error-container text-on-error-container border-error/20'
+                  }`}
+                >
+                  {feedback.text}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="submit"
+                  disabled={busy !== null || !linkInput.trim()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary text-xs font-semibold rounded hover:bg-primary-deep disabled:opacity-50 cursor-pointer"
+                >
+                  {busy === 'save' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Database className="w-3.5 h-3.5" />
+                  )}
+                  <span>{busy === 'save' ? 'Connecting…' : 'Test & Save Connection'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy !== null || !linkInput.trim()}
+                  onClick={handleTest}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-surface border border-outline-variant text-on-surface text-xs font-semibold rounded hover:border-primary disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${busy === 'test' ? 'animate-spin' : ''}`} />
+                  <span>Test Only</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Security & Environment Variables Info */}
+            <section className="bg-surface border border-outline-variant rounded p-5 flex flex-col gap-2 text-xs text-on-surface-variant leading-relaxed">
+              <div className="flex items-center gap-2 text-on-surface font-semibold">
+                <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                <span>Credentials &amp; Write Access</span>
+              </div>
+              <p>
+                For security, private keys and service account secrets are never entered in this
+                panel. Server-side credentials status:{' '}
+                <strong className="text-on-surface">
+                  {hasServerCredentials ? 'Configured in environment' : 'Not configured yet'}
+                </strong>
+                .
+              </p>
+              <p>
+                To keep your Firestore target configured on Vercel across deployments, add{' '}
+                <span className="font-mono text-on-surface">FIREBASE_PROJECT_ID</span> and{' '}
+                <span className="font-mono text-on-surface">FIREBASE_DATABASE_ID</span> in{' '}
+                <strong>Vercel → Project Settings → Environment Variables</strong>.
+                {envTarget && (
+                  <>
+                    {' '}
+                    (Currently set from env: <span className="font-mono">{envTarget.projectId}</span>
+                    .)
+                  </>
+                )}
+              </p>
+            </section>
+          </>
         )}
       </main>
     </div>

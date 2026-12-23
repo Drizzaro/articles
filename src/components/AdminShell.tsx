@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowRightLeft,
   CheckCircle2,
+  Database,
   Eye,
   EyeOff,
   FileClock,
@@ -258,6 +259,7 @@ export function AdminShell({ activeSection, onNavigate, children }: AdminShellPr
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
+    { key: 'database', label: 'Firestore DB', icon: Database },
     { key: 'admins', label: 'Access Code', icon: KeyRound },
     { key: 'seo', label: 'SEO Settings', icon: Globe },
     { key: 'settings', label: 'Website Settings', icon: Settings },

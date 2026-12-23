@@ -142,8 +142,18 @@ interface AdminAuthHash {
   updatedAt: string;
 }
 
+interface FirestoreConnectionState {
+  projectId: string;
+  databaseId: string;
+  consoleUrl: string;
+  lastStatus: 'untested' | 'connected' | 'protected' | 'not_found' | 'error';
+  lastMessage: string;
+  lastCheckedAt?: string;
+}
+
 interface DatabaseSchema {
   adminAuthHash: AdminAuthHash | null;
+  firestoreConnection: FirestoreConnectionState | null;
   articles: StoredArticle[];
   categories: StoredCategory[];
   brands: StoredBrand[];
@@ -185,6 +195,7 @@ const DEFAULT_SETTINGS: StoredSettings = {
 function createEmptyDb(): DatabaseSchema {
   return {
     adminAuthHash: null,
+    firestoreConnection: null,
     articles: [],
     categories: [],
     brands: [],
@@ -225,6 +236,7 @@ function loadDb(): DatabaseSchema {
     const parsed = JSON.parse(raw) as Partial<DatabaseSchema>;
     return {
       adminAuthHash: parsed.adminAuthHash ?? null,
+      firestoreConnection: parsed.firestoreConnection ?? null,
       articles: Array.isArray(parsed.articles) ? parsed.articles : [],
       categories: Array.isArray(parsed.categories) ? parsed.categories : [],
       brands: Array.isArray(parsed.brands) ? parsed.brands : [],
@@ -1046,6 +1058,241 @@ export function createApiApp() {
     };
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true, settings: db.settings });
+  });
+
+  // ---- Firestore Link & Connectivity Endpoints (Admin Only, SSRF-Safe) ----
+  const PROJECT_ID_RE = /^[a-z][a-z0-9-]{4,29}$/;
+  const DATABASE_ID_RE = /^(\(default\)|[a-z][a-z0-9-]{2,62})$/;
+
+  function readProvisionedTarget(): { projectId: string; databaseId: string } | null {
+    try {
+      const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+      if (!fs.existsSync(cfgPath)) return null;
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as {
+        projectId?: string;
+        firestoreDatabaseId?: string;
+      };
+      const projectId = str(cfg.projectId, 60);
+      const databaseId = str(cfg.firestoreDatabaseId, 80) || '(default)';
+      if (!PROJECT_ID_RE.test(projectId) || !DATABASE_ID_RE.test(databaseId)) return null;
+      return { projectId, databaseId };
+    } catch {
+      return null;
+    }
+  }
+
+  function parseFirestoreLink(
+    rawLink: string,
+    rawDatabaseId?: string
+  ): { projectId: string; databaseId: string; consoleUrl: string } | { error: string } {
+    const input = str(rawLink, 500);
+    if (!input) {
+      return { error: 'Enter a Firestore Console URL, REST endpoint URL, or Firebase Project ID.' };
+    }
+
+    let projectId = '';
+    let databaseId = str(rawDatabaseId, 80) || '';
+
+    if (input.includes('://')) {
+      let parsed: URL;
+      try {
+        parsed = new URL(input);
+      } catch {
+        return { error: 'That link is not a valid URL.' };
+      }
+      if (parsed.protocol !== 'https:') {
+        return { error: 'Only https:// Firebase Console or Firestore REST URLs are supported.' };
+      }
+      if (parsed.hostname === 'console.firebase.google.com') {
+        const projMatch = parsed.pathname.match(/\/project\/([a-z][a-z0-9-]{4,29})(?:\/|$)/);
+        if (!projMatch) {
+          return { error: 'Could not find a Firebase project ID inside that Console link.' };
+        }
+        projectId = projMatch[1];
+        const dbMatch = parsed.pathname.match(/\/databases\/([^/]+)(?:\/|$)/);
+        if (dbMatch && !databaseId) {
+          databaseId = decodeURIComponent(dbMatch[1]);
+        }
+      } else if (parsed.hostname === 'firestore.googleapis.com') {
+        const restMatch = parsed.pathname.match(
+          /\/projects\/([a-z][a-z0-9-]{4,29})\/databases\/([^/]+)(?:\/|$)/
+        );
+        if (!restMatch) {
+          return { error: 'Could not parse project/database from that Firestore API URL.' };
+        }
+        projectId = restMatch[1];
+        if (!databaseId) {
+          databaseId = decodeURIComponent(restMatch[2]);
+        }
+      } else {
+        return {
+          error:
+            'Unsupported host. Paste a link from console.firebase.google.com or firestore.googleapis.com, or enter your Project ID directly.',
+        };
+      }
+    } else {
+      projectId = input.toLowerCase();
+    }
+
+    if (!databaseId) databaseId = '(default)';
+
+    if (!PROJECT_ID_RE.test(projectId)) {
+      return {
+        error: 'Project ID must start with a letter and use 5–30 lowercase letters, numbers, or hyphens.',
+      };
+    }
+    if (!DATABASE_ID_RE.test(databaseId)) {
+      return {
+        error: 'Database ID must be "(default)" or a valid Firestore database ID (lowercase letters, numbers, hyphens).',
+      };
+    }
+
+    const consoleUrl = `https://console.firebase.google.com/project/${encodeURIComponent(
+      projectId
+    )}/firestore/databases/${encodeURIComponent(databaseId)}/data`;
+
+    return { projectId, databaseId, consoleUrl };
+  }
+
+  async function testFirestoreReachability(
+    projectId: string,
+    databaseId: string
+  ): Promise<{
+    status: FirestoreConnectionState['lastStatus'];
+    message: string;
+    httpStatus?: number;
+  }> {
+    // Strictly pinned host to eliminate SSRF risk
+    const targetUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      projectId
+    )}/databases/${encodeURIComponent(databaseId)}/documents/settings/public`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    try {
+      const resp = await fetch(targetUrl, {
+        method: 'GET',
+        redirect: 'error',
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (resp.status === 200) {
+        return {
+          status: 'connected',
+          httpStatus: resp.status,
+          message: 'Connected to Firestore and verified public document read (HTTP 200).',
+        };
+      }
+      if (resp.status === 403 || resp.status === 401) {
+        return {
+          status: 'protected',
+          httpStatus: resp.status,
+          message:
+            'Firestore database is online and reachable (HTTP 403). Security rules are protecting access as expected.',
+        };
+      }
+      if (resp.status === 404) {
+        const bodyText = await resp.text().catch(() => '');
+        if (bodyText.includes('Document') && bodyText.includes('not found')) {
+          return {
+            status: 'connected',
+            httpStatus: resp.status,
+            message:
+              'Connected to Firestore database (reachable; settings/public document has not been created yet).',
+          };
+        }
+        return {
+          status: 'not_found',
+          httpStatus: resp.status,
+          message: 'Firestore project or database ID was not found (HTTP 404). Check both IDs and retry.',
+        };
+      }
+      return {
+        status: 'error',
+        httpStatus: resp.status,
+        message: `Firestore returned HTTP ${resp.status}.`,
+      };
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      return {
+        status: 'error',
+        message: isTimeout
+          ? 'Connection to Firestore timed out after 6 seconds.'
+          : 'Could not reach firestore.googleapis.com from the server.',
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  app.get('/api/admin/firestore', requireAdmin, (_req, res) => {
+    const envProjectId = str(process.env.FIREBASE_PROJECT_ID, 60);
+    const envDatabaseId = str(process.env.FIREBASE_DATABASE_ID, 80) || '(default)';
+    const envConfigured = PROJECT_ID_RE.test(envProjectId) && DATABASE_ID_RE.test(envDatabaseId);
+
+    res.json({
+      connection: db.firestoreConnection,
+      envTarget: envConfigured
+        ? {
+            projectId: envProjectId,
+            databaseId: envDatabaseId,
+            consoleUrl: `https://console.firebase.google.com/project/${encodeURIComponent(
+              envProjectId
+            )}/firestore/databases/${encodeURIComponent(envDatabaseId)}/data`,
+          }
+        : null,
+      provisionedTarget: readProvisionedTarget(),
+      hasServerCredentials: Boolean(
+        process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.FIREBASE_SERVICE_ACCOUNT
+      ),
+    });
+  });
+
+  app.post('/api/admin/firestore/test', requireAdmin, async (req, res) => {
+    const parsed = parseFirestoreLink(
+      typeof req.body?.link === 'string' ? req.body.link : '',
+      typeof req.body?.databaseId === 'string' ? req.body.databaseId : undefined
+    );
+    if ('error' in parsed) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    const result = await testFirestoreReachability(parsed.projectId, parsed.databaseId);
+    res.json({
+      ...parsed,
+      lastStatus: result.status,
+      lastMessage: result.message,
+      httpStatus: result.httpStatus,
+      lastCheckedAt: new Date().toISOString(),
+    });
+  });
+
+  app.put('/api/admin/firestore', requireAdmin, async (req, res) => {
+    const parsed = parseFirestoreLink(
+      typeof req.body?.link === 'string' ? req.body.link : '',
+      typeof req.body?.databaseId === 'string' ? req.body.databaseId : undefined
+    );
+    if ('error' in parsed) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    const result = await testFirestoreReachability(parsed.projectId, parsed.databaseId);
+    const saved: FirestoreConnectionState = {
+      projectId: parsed.projectId,
+      databaseId: parsed.databaseId,
+      consoleUrl: parsed.consoleUrl,
+      lastStatus: result.status,
+      lastMessage: result.message,
+      lastCheckedAt: new Date().toISOString(),
+    };
+    db.firestoreConnection = saved;
+    if (!persistDbOrRespond(res)) return;
+    res.json({ ok: true, connection: saved });
+  });
+
+  app.delete('/api/admin/firestore', requireAdmin, (_req, res) => {
+    db.firestoreConnection = null;
+    if (!persistDbOrRespond(res)) return;
+    res.json({ ok: true });
   });
 
   app.use('/api', (_req, res) => {
