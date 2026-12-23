@@ -34,6 +34,7 @@ export function AdminOverviewPage({
     deleteArticle,
     saveArticle,
     settings,
+    storageMode,
   } = useStore();
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>(initialFilter);
@@ -152,6 +153,27 @@ export function AdminOverviewPage({
       </header>
 
       <main className="p-4 md:p-8 flex flex-col gap-8">
+        {storageMode !== 'firestore' && (
+          <div className="px-4 py-3 rounded-sm border bg-warning-container text-on-warning-container border-warning/30 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>
+                {storageMode === 'ephemeral'
+                  ? 'Temporary storage active:'
+                  : 'Local server storage active:'}
+              </strong>{' '}
+              Articles saved here are not yet synced to Firestore cloud storage, so other devices,
+              browsers, or Vercel instances may not see them.
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate({ mode: 'admin', section: 'database' })}
+              className="font-bold underline cursor-pointer whitespace-nowrap"
+            >
+              Open Firestore DB →
+            </button>
+          </div>
+        )}
+
         {toast && (
           <div
             className={`px-4 py-3 rounded-sm border text-xs font-semibold ${

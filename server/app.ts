@@ -2,6 +2,16 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import {
+  type FirestoreTarget,
+  fsDeleteDocument,
+  fsGetDocument,
+  fsListCollection,
+  fsQueryPublishedArticles,
+  fsSetDocument,
+  hasServiceAccountCredentials,
+  resolveCloudTarget,
+} from './firestoreClient.ts';
 
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const DATA_DIR = IS_VERCEL
@@ -489,9 +499,50 @@ export function createApiApp() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '512kb' }));
 
+  const PROJECT_ID_RE_TOP = /^[a-z][a-z0-9-]{4,29}$/;
+  const DATABASE_ID_RE_TOP = /^(\(default\)|[a-z][a-z0-9-]{2,62})$/;
+
+  function readProvisionedTargetTop(): FirestoreTarget | null {
+    try {
+      const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+      if (!fs.existsSync(cfgPath)) return null;
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as {
+        projectId?: string;
+        firestoreDatabaseId?: string;
+      };
+      const projectId = str(cfg.projectId, 60);
+      const databaseId = str(cfg.firestoreDatabaseId, 80) || '(default)';
+      if (!PROJECT_ID_RE_TOP.test(projectId) || !DATABASE_ID_RE_TOP.test(databaseId)) return null;
+      return { projectId, databaseId };
+    } catch {
+      return null;
+    }
+  }
+
+  function getActiveFirestoreTarget(): FirestoreTarget | null {
+    if (!hasServiceAccountCredentials()) return null;
+    return resolveCloudTarget([
+      db.firestoreConnection
+        ? {
+            projectId: db.firestoreConnection.projectId,
+            databaseId: db.firestoreConnection.databaseId,
+          }
+        : null,
+      readProvisionedTargetTop(),
+    ]);
+  }
+
+  function getStorageMode(): 'firestore' | 'ephemeral' | 'persistent' {
+    if (getActiveFirestoreTarget()) return 'firestore';
+    return IS_VERCEL ? 'ephemeral' : 'persistent';
+  }
+
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     next();
   });
 
@@ -504,7 +555,7 @@ export function createApiApp() {
       source,
       authenticated,
       isVercel: IS_VERCEL,
-      storageMode: IS_VERCEL ? 'ephemeral' : 'persistent',
+      storageMode: getStorageMode(),
     });
   });
 
@@ -569,7 +620,45 @@ export function createApiApp() {
   });
 
   // ---- Public Data Endpoints ----
-  app.get('/api/public/data', (_req, res) => {
+  app.get('/api/public/data', async (_req, res) => {
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        const [publishedRaw, categoriesRaw, brandsRaw, redirectsRaw, mediaRaw, settingsDoc] =
+          await Promise.all([
+            fsQueryPublishedArticles<StoredArticle>(fsTarget),
+            fsListCollection<StoredCategory>(fsTarget, 'categories'),
+            fsListCollection<StoredBrand>(fsTarget, 'brands'),
+            fsListCollection<StoredRedirect>(fsTarget, 'redirects'),
+            fsListCollection<StoredMedia>(fsTarget, 'media'),
+            fsGetDocument<StoredSettings>(fsTarget, 'settings', 'public'),
+          ]);
+        const published = publishedRaw.sort(
+          (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+        );
+        res.json({
+          articles: published,
+          categories: sortByOrder(categoriesRaw),
+          brands: sortByOrder(brandsRaw),
+          redirects: redirectsRaw.sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          ),
+          media: mediaRaw.sort(
+            (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
+          ),
+          settings: { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) },
+          storageMode: 'firestore',
+        });
+        return;
+      } catch (err) {
+        console.error('Firestore public read failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({
+          error: 'Could not read published content from connected Firestore database.',
+        });
+        return;
+      }
+    }
+
     const published = db.articles
       .filter((a) => a.status === 'published')
       .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
@@ -585,10 +674,11 @@ export function createApiApp() {
         (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
       ),
       settings: db.settings,
+      storageMode: getStorageMode(),
     });
   });
 
-  app.post('/api/public/contacts', (req, res) => {
+  app.post('/api/public/contacts', async (req, res) => {
     const senderName = str(req.body?.senderName, 120);
     const brandName = str(req.body?.brandName, 120);
     const email = str(req.body?.email, 200).toLowerCase();
@@ -613,16 +703,49 @@ export function createApiApp() {
       status: 'pending',
       submittedAt: new Date().toISOString(),
     };
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        await fsSetDocument(fsTarget, 'contacts', record.id, record as unknown as Record<string, unknown>);
+        res.status(201).json({ ok: true, id: record.id });
+        return;
+      } catch (err) {
+        console.error('Firestore contact write failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not save inquiry to Firestore.' });
+        return;
+      }
+    }
     db.contacts.unshift(record);
     if (!persistDbOrRespond(res)) return;
     res.status(201).json({ ok: true, id: record.id });
   });
 
-  app.post('/api/public/subscribers', (req, res) => {
+  app.post('/api/public/subscribers', async (req, res) => {
     const email = str(req.body?.email, 200).toLowerCase();
     if (!isValidEmail(email)) {
       res.status(400).json({ error: 'Please enter a valid email address.' });
       return;
+    }
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        const subId = `sub-${crypto.createHash('sha256').update(email).digest('hex').slice(0, 20)}`;
+        const existing = await fsGetDocument<StoredSubscriber>(fsTarget, 'subscribers', subId);
+        if (!existing) {
+          const rec: StoredSubscriber = {
+            id: subId,
+            email,
+            subscribedAt: new Date().toISOString(),
+          };
+          await fsSetDocument(fsTarget, 'subscribers', subId, rec as unknown as Record<string, unknown>);
+        }
+        res.status(201).json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore subscriber write failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not save subscription to Firestore.' });
+        return;
+      }
     }
     const existing = db.subscribers.find((s) => s.email === email);
     if (!existing) {
@@ -637,7 +760,37 @@ export function createApiApp() {
   });
 
   // ---- Protected Admin Endpoints ----
-  app.get('/api/admin/data', requireAdmin, (_req, res) => {
+  app.get('/api/admin/data', requireAdmin, async (_req, res) => {
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        const [articlesRaw, contactsRaw, subscribersRaw] = await Promise.all([
+          fsListCollection<StoredArticle>(fsTarget, 'articles'),
+          fsListCollection<StoredContact>(fsTarget, 'contacts'),
+          fsListCollection<StoredSubscriber>(fsTarget, 'subscribers'),
+        ]);
+        res.json({
+          articles: articlesRaw.sort(
+            (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+          ),
+          contacts: contactsRaw.sort(
+            (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
+          ),
+          subscribers: subscribersRaw.sort(
+            (a, b) => new Date(b.subscribedAt).getTime() - new Date(a.subscribedAt).getTime()
+          ),
+          authSource: getAuthSource(),
+          isVercel: IS_VERCEL,
+          storageMode: 'firestore',
+        });
+        return;
+      } catch (err) {
+        console.error('Firestore admin read failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not load admin data from Firestore.' });
+        return;
+      }
+    }
+
     res.json({
       articles: [...db.articles].sort(
         (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
@@ -650,7 +803,7 @@ export function createApiApp() {
       ),
       authSource: getAuthSource(),
       isVercel: IS_VERCEL,
-      storageMode: IS_VERCEL ? 'ephemeral' : 'persistent',
+      storageMode: getStorageMode(),
     });
   });
 
@@ -680,7 +833,7 @@ export function createApiApp() {
     res.json({ ok: true, token });
   });
 
-  app.post('/api/admin/articles', requireAdmin, (req, res) => {
+  app.post('/api/admin/articles', requireAdmin, async (req, res) => {
     const body = req.body || {};
     const title = str(body.title, 220);
     if (!title) {
@@ -688,12 +841,30 @@ export function createApiApp() {
       return;
     }
 
+    const fsTarget = getActiveFirestoreTarget();
+    let currentArticles: StoredArticle[] = db.articles;
+    let currentSettings: StoredSettings = db.settings;
+    if (fsTarget) {
+      try {
+        const [fsArticles, fsSettings] = await Promise.all([
+          fsListCollection<StoredArticle>(fsTarget, 'articles'),
+          fsGetDocument<StoredSettings>(fsTarget, 'settings', 'public'),
+        ]);
+        currentArticles = fsArticles;
+        currentSettings = { ...DEFAULT_SETTINGS, ...(fsSettings || {}) };
+      } catch (err) {
+        console.error('Firestore article pre-read failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not reach Firestore to verify slug uniqueness.' });
+        return;
+      }
+    }
+
     const inputId = str(body.id, 128);
-    const existing = inputId ? db.articles.find((a) => a.id === inputId) : undefined;
+    const existing = inputId ? currentArticles.find((a) => a.id === inputId) : undefined;
     const rawSlug = str(body.slug, 180) || slugify(title);
     const slug = slugify(rawSlug).slice(0, 180) || `story-${Date.now()}`;
 
-    const duplicate = db.articles.find(
+    const duplicate = currentArticles.find(
       (a) => a.slug.toLowerCase() === slug.toLowerCase() && a.id !== existing?.id
     );
     if (duplicate) {
@@ -711,7 +882,7 @@ export function createApiApp() {
     }
 
     const category = slugify(str(body.category, 80) || 'general') || 'general';
-    const baseUrl = (db.settings.siteUrl || '').replace(/\/$/, '');
+    const baseUrl = (currentSettings.siteUrl || '').replace(/\/$/, '');
     const canonicalUrl = str(body.canonicalUrl, 500) || `${baseUrl}/${category}/${slug}`;
     if (!isSafeUrl(canonicalUrl)) {
       res.status(400).json({ error: 'Canonical URL must start with https://, http://, or /' });
@@ -750,7 +921,7 @@ export function createApiApp() {
       readTimeMinutes: estimateReadTime(content || title),
       tags,
       publishedAt: str(body.publishedAt, 40) || nowIso.split('T')[0],
-      seoTitle: str(body.seoTitle, 180) || `${title} | ${db.settings.siteName}`,
+      seoTitle: str(body.seoTitle, 180) || `${title} | ${currentSettings.siteName}`,
       metaDescription: str(body.metaDescription, 400) || str(body.excerpt, 400),
       seoKeywords: str(body.seoKeywords, 400),
       canonicalUrl,
@@ -772,12 +943,6 @@ export function createApiApp() {
       record.trendingRank = body.trendingRank;
     }
 
-    if (featured) {
-      db.articles = db.articles.map((a) =>
-        a.id !== id && a.featured ? { ...a, featured: false, updatedAt: nowIso } : a
-      );
-    }
-
     let redirectCreated: StoredRedirect | undefined;
     if (
       existing &&
@@ -793,9 +958,54 @@ export function createApiApp() {
         articleId: id,
         createdAt: nowIso,
       };
-      db.redirects.unshift(redirectCreated);
     }
 
+    if (fsTarget) {
+      try {
+        const ops: Array<Promise<void>> = [
+          fsSetDocument(fsTarget, 'articles', id, record as unknown as Record<string, unknown>),
+        ];
+        if (featured) {
+          for (const a of currentArticles) {
+            if (a.id !== id && a.featured) {
+              ops.push(
+                fsSetDocument(fsTarget, 'articles', a.id, {
+                  ...a,
+                  featured: false,
+                  updatedAt: nowIso,
+                } as unknown as Record<string, unknown>)
+              );
+            }
+          }
+        }
+        if (redirectCreated) {
+          ops.push(
+            fsSetDocument(
+              fsTarget,
+              'redirects',
+              redirectCreated.id,
+              redirectCreated as unknown as Record<string, unknown>
+            )
+          );
+        }
+        await Promise.all(ops);
+        res.json({ article: record, redirectCreated });
+        return;
+      } catch (err) {
+        console.error('Firestore article write failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not save article to Firestore.' });
+        return;
+      }
+    }
+
+    if (featured) {
+      db.articles = db.articles.map((a) =>
+        a.id !== id && a.featured ? { ...a, featured: false, updatedAt: nowIso } : a
+      );
+    }
+    if (redirectCreated) {
+      db.redirects.unshift(redirectCreated);
+    }
     if (existing) {
       db.articles = db.articles.map((a) => (a.id === id ? record : a));
     } else {
@@ -806,8 +1016,29 @@ export function createApiApp() {
     res.json({ article: record, redirectCreated });
   });
 
-  app.post('/api/admin/articles/:id/unpublish', requireAdmin, (req, res) => {
+  app.post('/api/admin/articles/:id/unpublish', requireAdmin, async (req, res) => {
     const id = str(req.params.id, 128);
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        const existing = await fsGetDocument<StoredArticle>(fsTarget, 'articles', id);
+        if (!existing) {
+          res.status(404).json({ error: 'Article not found.' });
+          return;
+        }
+        await fsSetDocument(fsTarget, 'articles', id, {
+          ...existing,
+          status: 'draft',
+          updatedAt: new Date().toISOString(),
+        } as unknown as Record<string, unknown>);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore unpublish failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not update article in Firestore.' });
+        return;
+      }
+    }
     const idx = db.articles.findIndex((a) => a.id === id);
     if (idx === -1) {
       res.status(404).json({ error: 'Article not found.' });
@@ -822,14 +1053,26 @@ export function createApiApp() {
     res.json({ ok: true });
   });
 
-  app.delete('/api/admin/articles/:id', requireAdmin, (req, res) => {
+  app.delete('/api/admin/articles/:id', requireAdmin, async (req, res) => {
     const id = str(req.params.id, 128);
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        await fsDeleteDocument(fsTarget, 'articles', id);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore delete article failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not delete article from Firestore.' });
+        return;
+      }
+    }
     db.articles = db.articles.filter((a) => a.id !== id);
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true });
   });
 
-  app.post('/api/admin/categories', requireAdmin, (req, res) => {
+  app.post('/api/admin/categories', requireAdmin, async (req, res) => {
     const inputId = str(req.body?.id, 128);
     const name = str(req.body?.name, 60);
     if (!name) {
@@ -841,7 +1084,18 @@ export function createApiApp() {
       res.status(400).json({ error: 'Category name must contain letters or numbers.' });
       return;
     }
-    const conflict = db.categories.find((c) => c.slug === slug && c.id !== inputId);
+    const fsTarget = getActiveFirestoreTarget();
+    let currentCats: StoredCategory[] = db.categories;
+    if (fsTarget) {
+      try {
+        currentCats = await fsListCollection<StoredCategory>(fsTarget, 'categories');
+      } catch (err) {
+        console.error('Firestore categories read failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not read categories from Firestore.' });
+        return;
+      }
+    }
+    const conflict = currentCats.find((c) => c.slug === slug && c.id !== inputId);
     if (conflict) {
       res.status(409).json({ error: `Category "${slug}" already exists.` });
       return;
@@ -850,45 +1104,64 @@ export function createApiApp() {
     const orderRaw = Number(req.body?.order);
     const order = Number.isFinite(orderRaw)
       ? Math.max(0, Math.min(999, Math.round(orderRaw)))
-      : db.categories.length;
+      : currentCats.length;
 
-    if (inputId) {
-      const idx = db.categories.findIndex((c) => c.id === inputId);
-      if (idx === -1) {
-        res.status(404).json({ error: 'Category not found.' });
+    const existing = inputId ? currentCats.find((c) => c.id === inputId) : undefined;
+    if (inputId && !existing) {
+      res.status(404).json({ error: 'Category not found.' });
+      return;
+    }
+    const record: StoredCategory = {
+      id: inputId || makeDocId('cat'),
+      name,
+      slug,
+      description: str(req.body?.description, 300),
+      order,
+      createdAt: existing?.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+
+    if (fsTarget) {
+      try {
+        await fsSetDocument(fsTarget, 'categories', record.id, record as unknown as Record<string, unknown>);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore category write failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not save category to Firestore.' });
         return;
       }
-      db.categories[idx] = {
-        ...db.categories[idx],
-        name,
-        slug,
-        description: str(req.body?.description, 300),
-        order,
-        updatedAt: nowIso,
-      };
+    }
+
+    if (existing) {
+      db.categories = db.categories.map((c) => (c.id === record.id ? record : c));
     } else {
-      db.categories.push({
-        id: makeDocId('cat'),
-        name,
-        slug,
-        description: str(req.body?.description, 300),
-        order,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      });
+      db.categories.push(record);
     }
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true });
   });
 
-  app.delete('/api/admin/categories/:id', requireAdmin, (req, res) => {
+  app.delete('/api/admin/categories/:id', requireAdmin, async (req, res) => {
     const id = str(req.params.id, 128);
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        await fsDeleteDocument(fsTarget, 'categories', id);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore delete category failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not delete category from Firestore.' });
+        return;
+      }
+    }
     db.categories = db.categories.filter((c) => c.id !== id);
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true });
   });
 
-  app.post('/api/admin/brands', requireAdmin, (req, res) => {
+  app.post('/api/admin/brands', requireAdmin, async (req, res) => {
     const inputId = str(req.body?.id, 128);
     const name = str(req.body?.name, 100);
     const sector = str(req.body?.sector, 60);
@@ -901,11 +1174,27 @@ export function createApiApp() {
       res.status(400).json({ error: 'Brand image URL must start with https://, http://, or /' });
       return;
     }
+    const fsTarget = getActiveFirestoreTarget();
+    let currentBrands: StoredBrand[] = db.brands;
+    if (fsTarget) {
+      try {
+        currentBrands = await fsListCollection<StoredBrand>(fsTarget, 'brands');
+      } catch (err) {
+        console.error('Firestore brands read failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not read brands from Firestore.' });
+        return;
+      }
+    }
+    const existing = inputId ? currentBrands.find((b) => b.id === inputId) : undefined;
+    if (inputId && !existing) {
+      res.status(404).json({ error: 'Brand not found.' });
+      return;
+    }
     const nowIso = new Date().toISOString();
     const orderRaw = Number(req.body?.order);
     const order = Number.isFinite(orderRaw)
       ? Math.max(0, Math.min(999, Math.round(orderRaw)))
-      : db.brands.length;
+      : currentBrands.length;
     const storyCountRaw = req.body?.storyCount;
     const storyCount =
       typeof storyCountRaw === 'number' && Number.isFinite(storyCountRaw) && storyCountRaw >= 0
@@ -922,21 +1211,27 @@ export function createApiApp() {
       category: slugify(str(req.body?.category, 80) || 'brands') || 'brands',
       searchQuery: str(req.body?.searchQuery, 100) || name,
       order,
-      createdAt: nowIso,
+      createdAt: existing?.createdAt || nowIso,
       updatedAt: nowIso,
     };
     if (storyCount !== undefined) {
       base.storyCount = storyCount;
     }
 
-    if (inputId) {
-      const idx = db.brands.findIndex((b) => b.id === inputId);
-      if (idx === -1) {
-        res.status(404).json({ error: 'Brand not found.' });
+    if (fsTarget) {
+      try {
+        await fsSetDocument(fsTarget, 'brands', base.id, base as unknown as Record<string, unknown>);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore brand write failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not save brand to Firestore.' });
         return;
       }
-      base.createdAt = db.brands[idx].createdAt;
-      db.brands[idx] = base;
+    }
+
+    if (existing) {
+      db.brands = db.brands.map((b) => (b.id === base.id ? base : b));
     } else {
       db.brands.push(base);
     }
@@ -944,14 +1239,26 @@ export function createApiApp() {
     res.json({ ok: true });
   });
 
-  app.delete('/api/admin/brands/:id', requireAdmin, (req, res) => {
+  app.delete('/api/admin/brands/:id', requireAdmin, async (req, res) => {
     const id = str(req.params.id, 128);
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        await fsDeleteDocument(fsTarget, 'brands', id);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore delete brand failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not delete brand from Firestore.' });
+        return;
+      }
+    }
     db.brands = db.brands.filter((b) => b.id !== id);
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true });
   });
 
-  app.post('/api/admin/media', requireAdmin, (req, res) => {
+  app.post('/api/admin/media', requireAdmin, async (req, res) => {
     const url = str(req.body?.url, 1200);
     if (!url || !isSafeUrl(url)) {
       res.status(400).json({ error: 'Provide a valid https://, http://, or / image URL.' });
@@ -967,20 +1274,66 @@ export function createApiApp() {
       sizeBytes: Math.max(0, Math.round(Number(req.body?.sizeBytes) || 0)),
       uploadedAt: new Date().toISOString(),
     };
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        await fsSetDocument(fsTarget, 'media', record.id, record as unknown as Record<string, unknown>);
+        res.status(201).json({ ok: true, asset: record });
+        return;
+      } catch (err) {
+        console.error('Firestore media write failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not save media URL to Firestore.' });
+        return;
+      }
+    }
     db.media.unshift(record);
     if (!persistDbOrRespond(res)) return;
     res.status(201).json({ ok: true, asset: record });
   });
 
-  app.delete('/api/admin/media/:id', requireAdmin, (req, res) => {
+  app.delete('/api/admin/media/:id', requireAdmin, async (req, res) => {
     const id = str(req.params.id, 128);
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        await fsDeleteDocument(fsTarget, 'media', id);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore delete media failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not delete media from Firestore.' });
+        return;
+      }
+    }
     db.media = db.media.filter((m) => m.id !== id);
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true });
   });
 
-  app.patch('/api/admin/contacts/:id', requireAdmin, (req, res) => {
+  app.patch('/api/admin/contacts/:id', requireAdmin, async (req, res) => {
     const id = str(req.params.id, 128);
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        const existing = await fsGetDocument<StoredContact>(fsTarget, 'contacts', id);
+        if (!existing) {
+          res.status(404).json({ error: 'Message not found.' });
+          return;
+        }
+        const next = { ...existing };
+        if (typeof req.body?.read === 'boolean') next.read = req.body.read;
+        if (req.body?.status === 'pending' || req.body?.status === 'resolved') {
+          next.status = req.body.status;
+        }
+        await fsSetDocument(fsTarget, 'contacts', id, next as unknown as Record<string, unknown>);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore update contact failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not update message in Firestore.' });
+        return;
+      }
+    }
     const idx = db.contacts.findIndex((c) => c.id === id);
     if (idx === -1) {
       res.status(404).json({ error: 'Message not found.' });
@@ -996,36 +1349,77 @@ export function createApiApp() {
     res.json({ ok: true });
   });
 
-  app.delete('/api/admin/contacts/:id', requireAdmin, (req, res) => {
+  app.delete('/api/admin/contacts/:id', requireAdmin, async (req, res) => {
     const id = str(req.params.id, 128);
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        await fsDeleteDocument(fsTarget, 'contacts', id);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore delete contact failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not delete message from Firestore.' });
+        return;
+      }
+    }
     db.contacts = db.contacts.filter((c) => c.id !== id);
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true });
   });
 
-  app.delete('/api/admin/subscribers/:id', requireAdmin, (req, res) => {
+  app.delete('/api/admin/subscribers/:id', requireAdmin, async (req, res) => {
     const id = str(req.params.id, 128);
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        await fsDeleteDocument(fsTarget, 'subscribers', id);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore delete subscriber failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not delete subscriber from Firestore.' });
+        return;
+      }
+    }
     db.subscribers = db.subscribers.filter((s) => s.id !== id);
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true });
   });
 
-  app.delete('/api/admin/redirects/:id', requireAdmin, (req, res) => {
+  app.delete('/api/admin/redirects/:id', requireAdmin, async (req, res) => {
     const id = str(req.params.id, 128);
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        await fsDeleteDocument(fsTarget, 'redirects', id);
+        res.json({ ok: true });
+        return;
+      } catch (err) {
+        console.error('Firestore delete redirect failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not delete redirect from Firestore.' });
+        return;
+      }
+    }
     db.redirects = db.redirects.filter((r) => r.id !== id);
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true });
   });
 
-  app.put('/api/admin/settings', requireAdmin, (req, res) => {
+  app.put('/api/admin/settings', requireAdmin, async (req, res) => {
     const body = req.body || {};
-    const siteName = str(body.siteName, 80) || db.settings.siteName;
-    const siteUrl = str(body.siteUrl, 300) || db.settings.siteUrl;
+    const fsTarget = getActiveFirestoreTarget();
+    const baseSettings = fsTarget
+      ? { ...DEFAULT_SETTINGS, ...((await fsGetDocument<StoredSettings>(fsTarget, 'settings', 'public').catch(() => null)) || {}) }
+      : db.settings;
+
+    const siteName = str(body.siteName, 80) || baseSettings.siteName;
+    const siteUrl = str(body.siteUrl, 300) || baseSettings.siteUrl;
     if (!isSafeUrl(siteUrl)) {
       res.status(400).json({ error: 'Site URL must start with https:// or http://' });
       return;
     }
-    db.settings = {
+    const nextSettings: StoredSettings = {
       siteName,
       brandMark: str(body.brandMark, 4) || 'P',
       brandPrimaryPart: str(body.brandPrimaryPart, 40),
@@ -1037,27 +1431,238 @@ export function createApiApp() {
       defaultSeoTitle: str(body.defaultSeoTitle, 180),
       defaultMetaDescription: str(body.defaultMetaDescription, 400),
       allowIndexing:
-        typeof body.allowIndexing === 'boolean' ? body.allowIndexing : db.settings.allowIndexing,
+        typeof body.allowIndexing === 'boolean' ? body.allowIndexing : baseSettings.allowIndexing,
       newsletterKicker: str(body.newsletterKicker, 80),
       newsletterHeading: str(body.newsletterHeading, 200),
       newsletterDescription: str(body.newsletterDescription, 400),
       newsletterCtaLabel: str(body.newsletterCtaLabel, 40) || 'Subscribe',
       aboutTitle: str(body.aboutTitle, 200) || 'About',
       aboutBody:
-        typeof body.aboutBody === 'string' ? body.aboutBody.slice(0, 10000) : db.settings.aboutBody,
+        typeof body.aboutBody === 'string' ? body.aboutBody.slice(0, 10000) : baseSettings.aboutBody,
       privacyTitle: str(body.privacyTitle, 200) || 'Privacy Policy',
       privacyBody:
         typeof body.privacyBody === 'string'
           ? body.privacyBody.slice(0, 10000)
-          : db.settings.privacyBody,
+          : baseSettings.privacyBody,
       termsTitle: str(body.termsTitle, 200) || 'Terms of Service',
       termsBody:
-        typeof body.termsBody === 'string' ? body.termsBody.slice(0, 10000) : db.settings.termsBody,
+        typeof body.termsBody === 'string' ? body.termsBody.slice(0, 10000) : baseSettings.termsBody,
       footerCopyright: str(body.footerCopyright, 200),
       updatedAt: new Date().toISOString(),
     };
+
+    if (fsTarget) {
+      try {
+        await fsSetDocument(
+          fsTarget,
+          'settings',
+          'public',
+          nextSettings as unknown as Record<string, unknown>
+        );
+        res.json({ ok: true, settings: nextSettings });
+        return;
+      } catch (err) {
+        console.error('Firestore settings write failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not save settings to Firestore.' });
+        return;
+      }
+    }
+
+    db.settings = nextSettings;
     if (!persistDbOrRespond(res)) return;
     res.json({ ok: true, settings: db.settings });
+  });
+
+  // ---- Backup Export & Import (Admin Only) ----
+  app.get('/api/admin/backup', requireAdmin, async (_req, res) => {
+    const fsTarget = getActiveFirestoreTarget();
+    try {
+      if (fsTarget) {
+        const [articles, categories, brands, redirects, media, contacts, subscribers, settings] =
+          await Promise.all([
+            fsListCollection<StoredArticle>(fsTarget, 'articles'),
+            fsListCollection<StoredCategory>(fsTarget, 'categories'),
+            fsListCollection<StoredBrand>(fsTarget, 'brands'),
+            fsListCollection<StoredRedirect>(fsTarget, 'redirects'),
+            fsListCollection<StoredMedia>(fsTarget, 'media'),
+            fsListCollection<StoredContact>(fsTarget, 'contacts'),
+            fsListCollection<StoredSubscriber>(fsTarget, 'subscribers'),
+            fsGetDocument<StoredSettings>(fsTarget, 'settings', 'public'),
+          ]);
+        res.json({
+          exportedAt: new Date().toISOString(),
+          storageMode: 'firestore',
+          articles,
+          categories,
+          brands,
+          redirects,
+          media,
+          contacts,
+          subscribers,
+          settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
+        });
+        return;
+      }
+      res.json({
+        exportedAt: new Date().toISOString(),
+        storageMode: getStorageMode(),
+        articles: db.articles,
+        categories: db.categories,
+        brands: db.brands,
+        redirects: db.redirects,
+        media: db.media,
+        contacts: db.contacts,
+        subscribers: db.subscribers,
+        settings: db.settings,
+      });
+    } catch (err) {
+      console.error('Backup export failed:', err instanceof Error ? err.message : String(err));
+      res.status(502).json({ error: 'Could not export backup.' });
+    }
+  });
+
+  app.post('/api/admin/backup/import', requireAdmin, async (req, res) => {
+    const payload = req.body;
+    if (!payload || typeof payload !== 'object') {
+      res.status(400).json({ error: 'Invalid backup JSON payload.' });
+      return;
+    }
+    const articles = Array.isArray(payload.articles) ? (payload.articles as StoredArticle[]) : [];
+    const categories = Array.isArray(payload.categories)
+      ? (payload.categories as StoredCategory[])
+      : [];
+    const brands = Array.isArray(payload.brands) ? (payload.brands as StoredBrand[]) : [];
+    const redirects = Array.isArray(payload.redirects)
+      ? (payload.redirects as StoredRedirect[])
+      : [];
+    const media = Array.isArray(payload.media) ? (payload.media as StoredMedia[]) : [];
+
+    const validId = (v: unknown): v is string =>
+      typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
+
+    const safeArticles = articles
+      .filter((a) => a && validId(a.id) && typeof a.title === 'string' && a.title.trim())
+      .slice(0, 500)
+      .map((a) => ({
+        ...a,
+        title: str(a.title, 220),
+        slug: slugify(str(a.slug, 180) || a.title).slice(0, 180) || a.id,
+        category: slugify(str(a.category, 80) || 'general') || 'general',
+        featuredImage: isSafeUrl(a.featuredImage) ? str(a.featuredImage, 1200) : '',
+        ogImage: isSafeUrl(a.ogImage) ? str(a.ogImage, 1200) : '',
+        canonicalUrl: isSafeUrl(a.canonicalUrl) ? str(a.canonicalUrl, 500) : '',
+        status: (a.status === 'published' ? 'published' : 'draft') as ArticleStatus,
+        createdAt: typeof a.createdAt === 'string' ? a.createdAt : new Date().toISOString(),
+        updatedAt: typeof a.updatedAt === 'string' ? a.updatedAt : new Date().toISOString(),
+      }));
+    const safeCategories = categories
+      .filter((c) => c && validId(c.id) && typeof c.name === 'string' && c.name.trim())
+      .slice(0, 100);
+    const safeBrands = brands
+      .filter((b) => b && validId(b.id) && typeof b.name === 'string' && b.name.trim())
+      .slice(0, 200)
+      .map((b) => ({
+        ...b,
+        image: b.image && isSafeUrl(b.image) ? str(b.image, 1200) : '',
+      }));
+    const safeRedirects = redirects
+      .filter((r) => r && validId(r.id) && typeof r.fromSlug === 'string' && typeof r.toSlug === 'string')
+      .slice(0, 500);
+    const safeMedia = media
+      .filter((m) => m && validId(m.id) && typeof m.url === 'string' && isSafeUrl(m.url))
+      .slice(0, 500);
+
+    const fsTarget = getActiveFirestoreTarget();
+    if (fsTarget) {
+      try {
+        const ops: Array<Promise<void>> = [];
+        for (const a of safeArticles) {
+          ops.push(fsSetDocument(fsTarget, 'articles', a.id, a as unknown as Record<string, unknown>));
+        }
+        for (const c of safeCategories) {
+          ops.push(fsSetDocument(fsTarget, 'categories', c.id, c as unknown as Record<string, unknown>));
+        }
+        for (const b of safeBrands) {
+          ops.push(fsSetDocument(fsTarget, 'brands', b.id, b as unknown as Record<string, unknown>));
+        }
+        for (const r of safeRedirects) {
+          ops.push(fsSetDocument(fsTarget, 'redirects', r.id, r as unknown as Record<string, unknown>));
+        }
+        for (const m of safeMedia) {
+          ops.push(fsSetDocument(fsTarget, 'media', m.id, m as unknown as Record<string, unknown>));
+        }
+        if (payload.settings && typeof payload.settings === 'object') {
+          const nextSettings = {
+            ...DEFAULT_SETTINGS,
+            ...payload.settings,
+            siteUrl: isSafeUrl(payload.settings.siteUrl)
+              ? str(payload.settings.siteUrl, 300)
+              : DEFAULT_SETTINGS.siteUrl,
+            updatedAt: new Date().toISOString(),
+          };
+          ops.push(
+            fsSetDocument(
+              fsTarget,
+              'settings',
+              'public',
+              nextSettings as unknown as Record<string, unknown>
+            )
+          );
+        }
+        await Promise.all(ops);
+        res.json({
+          ok: true,
+          imported: {
+            articles: safeArticles.length,
+            categories: safeCategories.length,
+            brands: safeBrands.length,
+            redirects: safeRedirects.length,
+            media: safeMedia.length,
+          },
+          storageMode: 'firestore',
+        });
+        return;
+      } catch (err) {
+        console.error('Firestore import failed:', err instanceof Error ? err.message : String(err));
+        res.status(502).json({ error: 'Could not import backup into Firestore.' });
+        return;
+      }
+    }
+
+    const mergeById = <T extends { id: string }>(existing: T[], incoming: T[]): T[] => {
+      const map = new Map<string, T>();
+      existing.forEach((item) => map.set(item.id, item));
+      incoming.forEach((item) => map.set(item.id, item));
+      return Array.from(map.values());
+    };
+
+    db.articles = mergeById(db.articles, safeArticles);
+    db.categories = mergeById(db.categories, safeCategories);
+    db.brands = mergeById(db.brands, safeBrands);
+    db.redirects = mergeById(db.redirects, safeRedirects);
+    db.media = mergeById(db.media, safeMedia);
+    if (payload.settings && typeof payload.settings === 'object') {
+      db.settings = {
+        ...db.settings,
+        ...payload.settings,
+        siteUrl: isSafeUrl(payload.settings.siteUrl)
+          ? str(payload.settings.siteUrl, 300)
+          : db.settings.siteUrl,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    if (!persistDbOrRespond(res)) return;
+    res.json({
+      ok: true,
+      imported: {
+        articles: safeArticles.length,
+        categories: safeCategories.length,
+        brands: safeBrands.length,
+        redirects: safeRedirects.length,
+        media: safeMedia.length,
+      },
+      storageMode: getStorageMode(),
+    });
   });
 
   // ---- Firestore Link & Connectivity Endpoints (Admin Only, SSRF-Safe) ----
@@ -1241,9 +1846,9 @@ export function createApiApp() {
           }
         : null,
       provisionedTarget: readProvisionedTarget(),
-      hasServerCredentials: Boolean(
-        process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.FIREBASE_SERVICE_ACCOUNT
-      ),
+      hasServerCredentials: hasServiceAccountCredentials(),
+      cloudSyncActive: Boolean(getActiveFirestoreTarget()),
+      storageMode: getStorageMode(),
     });
   });
 

@@ -39,7 +39,7 @@ const EMPTY_SETTINGS: WebsiteSettings = {
 };
 
 export type AuthSource = 'env' | 'claimed' | 'unset';
-export type StorageMode = 'persistent' | 'ephemeral';
+export type StorageMode = 'firestore' | 'persistent' | 'ephemeral';
 
 async function readJsonSafe(res: Response): Promise<Record<string, unknown>> {
   const text = await res.text();
@@ -99,6 +99,8 @@ interface StoreContextValue {
     envTarget: { projectId: string; databaseId: string; consoleUrl: string } | null;
     provisionedTarget: { projectId: string; databaseId: string } | null;
     hasServerCredentials: boolean;
+    cloudSyncActive: boolean;
+    storageMode: StorageMode;
     error?: string;
   }>;
   testFirestoreLink: (
@@ -110,6 +112,10 @@ interface StoreContextValue {
     databaseId?: string
   ) => Promise<{ ok: boolean; connection?: FirestoreConnectionConfig; error?: string }>;
   disconnectFirestore: () => Promise<{ ok: boolean; error?: string }>;
+  exportBackup: () => Promise<{ ok: boolean; data?: Record<string, unknown>; error?: string }>;
+  importBackup: (
+    payload: Record<string, unknown>
+  ) => Promise<{ ok: boolean; imported?: Record<string, number>; error?: string }>;
   logoutAdmin: () => Promise<void>;
   refreshPublicData: () => Promise<void>;
   refreshAdminData: () => Promise<void>;
@@ -206,14 +212,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (tokenToUse) {
         headers.set('Authorization', `Bearer ${tokenToUse}`);
       }
-      return fetch(path, { ...init, headers });
+      return fetch(path, { cache: 'no-store', ...init, headers });
     },
     [sessionToken]
   );
 
   const refreshPublicData = useCallback(async () => {
     try {
-      const res = await fetch('/api/public/data');
+      const res = await fetch('/api/public/data', { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       setArticles((prev) => {
@@ -229,6 +235,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setMedia(Array.isArray(data.media) ? data.media : []);
       if (data.settings) {
         setSettings({ ...EMPTY_SETTINGS, ...data.settings });
+      }
+      if (
+        data.storageMode === 'firestore' ||
+        data.storageMode === 'ephemeral' ||
+        data.storageMode === 'persistent'
+      ) {
+        setStorageMode(data.storageMode);
       }
     } catch (err) {
       console.error('Failed to load public content:', err);
@@ -258,7 +271,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setSubscribers(Array.isArray(data.subscribers) ? data.subscribers : []);
       if (data.authSource) setAuthSource(data.authSource as AuthSource);
       if (typeof data.isVercel === 'boolean') setIsVercel(data.isVercel);
-      if (data.storageMode === 'ephemeral' || data.storageMode === 'persistent') {
+      if (
+        data.storageMode === 'firestore' ||
+        data.storageMode === 'ephemeral' ||
+        data.storageMode === 'persistent'
+      ) {
         setStorageMode(data.storageMode);
       }
     },
@@ -272,14 +289,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setLoading(true);
       try {
         const [statusRes] = await Promise.all([
-          fetch('/api/auth/status'),
+          fetch('/api/auth/status', { cache: 'no-store' }),
           refreshPublicData(),
         ]);
         if (statusRes.ok && active) {
           const statusData = await readJsonSafe(statusRes);
           if (statusData.source) setAuthSource(statusData.source as AuthSource);
           if (typeof statusData.isVercel === 'boolean') setIsVercel(statusData.isVercel);
-          if (statusData.storageMode === 'ephemeral' || statusData.storageMode === 'persistent') {
+          if (
+            statusData.storageMode === 'firestore' ||
+            statusData.storageMode === 'ephemeral' ||
+            statusData.storageMode === 'persistent'
+          ) {
             setStorageMode(statusData.storageMode);
           }
         }
@@ -293,6 +314,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
+  }, [refreshPublicData]);
+
+  // Keep articles fresh across tabs/windows when returning to the site
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshPublicData();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [refreshPublicData]);
 
   const publishedArticles = useMemo(
@@ -390,9 +422,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           envTarget: null,
           provisionedTarget: null,
           hasServerCredentials: false,
+          cloudSyncActive: false,
+          storageMode,
           error: (data.error as string) || 'Could not load Firestore settings.',
         };
       }
+      const nextMode =
+        data.storageMode === 'firestore' ||
+        data.storageMode === 'ephemeral' ||
+        data.storageMode === 'persistent'
+          ? (data.storageMode as StorageMode)
+          : storageMode;
+      setStorageMode(nextMode);
       return {
         connection: (data.connection as FirestoreConnectionConfig | null) ?? null,
         envTarget:
@@ -401,6 +442,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         provisionedTarget:
           (data.provisionedTarget as { projectId: string; databaseId: string } | null) ?? null,
         hasServerCredentials: Boolean(data.hasServerCredentials),
+        cloudSyncActive: Boolean(data.cloudSyncActive),
+        storageMode: nextMode,
       };
     } catch {
       return {
@@ -408,6 +451,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         envTarget: null,
         provisionedTarget: null,
         hasServerCredentials: false,
+        cloudSyncActive: false,
+        storageMode,
         error: 'Unable to reach /api/admin/firestore.',
       };
     }
@@ -444,6 +489,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: (data.error as string) || 'Could not disconnect Firestore.' };
     }
     return { ok: true };
+  };
+
+  const exportBackup: StoreContextValue['exportBackup'] = async () => {
+    const res = await apiFetch('/api/admin/backup');
+    const data = await readJsonSafe(res);
+    if (!res.ok) {
+      return { ok: false, error: (data.error as string) || 'Could not export backup.' };
+    }
+    return { ok: true, data };
+  };
+
+  const importBackup: StoreContextValue['importBackup'] = async (payload) => {
+    const res = await apiFetch('/api/admin/backup/import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    const data = await readJsonSafe(res);
+    if (!res.ok) {
+      return { ok: false, error: (data.error as string) || 'Could not import backup.' };
+    }
+    await Promise.all([refreshPublicData(), refreshAdminData()]);
+    return { ok: true, imported: data.imported as Record<string, number> | undefined };
   };
 
   const logoutAdmin = async () => {
@@ -671,6 +738,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         testFirestoreLink,
         saveFirestoreLink,
         disconnectFirestore,
+        exportBackup,
+        importBackup,
         logoutAdmin,
         refreshPublicData,
         refreshAdminData,

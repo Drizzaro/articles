@@ -12,6 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { AppRoute, BrandRecord, CategoryRecord, FirestoreConnectionConfig } from '../../types';
@@ -1086,10 +1087,13 @@ export function AdminAdminsPanel() {
 
 export function AdminFirestorePanel() {
   const {
+    storageMode,
     getFirestoreStatus,
     testFirestoreLink,
     saveFirestoreLink,
     disconnectFirestore,
+    exportBackup,
+    importBackup,
   } = useStore();
 
   const [loading, setLoading] = useState(true);
@@ -1106,11 +1110,15 @@ export function AdminFirestorePanel() {
     databaseId: string;
   } | null>(null);
   const [hasServerCredentials, setHasServerCredentials] = useState(false);
-  const [busy, setBusy] = useState<'test' | 'save' | 'disconnect' | null>(null);
+  const [cloudSyncActive, setCloudSyncActive] = useState(false);
+  const [busy, setBusy] = useState<'test' | 'save' | 'disconnect' | 'export' | 'import' | null>(null);
   const [feedback, setFeedback] = useState<{
     tone: 'success' | 'warning' | 'error';
     text: string;
   } | null>(null);
+  const [backupMsg, setBackupMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    null
+  );
 
   useEffect(() => {
     let active = true;
@@ -1122,6 +1130,7 @@ export function AdminFirestorePanel() {
       setEnvTarget(data.envTarget);
       setProvisionedTarget(data.provisionedTarget);
       setHasServerCredentials(data.hasServerCredentials);
+      setCloudSyncActive(data.cloudSyncActive);
       if (data.connection) {
         setLinkInput(data.connection.consoleUrl);
         setDatabaseIdInput(data.connection.databaseId);
@@ -1138,6 +1147,56 @@ export function AdminFirestorePanel() {
       active = false;
     };
   }, []);
+
+  const handleExportBackup = async () => {
+    setBackupMsg(null);
+    setBusy('export');
+    try {
+      const res = await exportBackup();
+      if (!res.ok || !res.data) {
+        setBackupMsg({ tone: 'error', text: res.error || 'Export failed.' });
+        return;
+      }
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pixelo-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setBackupMsg({ tone: 'success', text: 'Backup downloaded as JSON.' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBackupMsg(null);
+    setBusy('import');
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      const res = await importBackup(parsed);
+      if (!res.ok) {
+        setBackupMsg({ tone: 'error', text: res.error || 'Import failed.' });
+        return;
+      }
+      const counts = res.imported || {};
+      setBackupMsg({
+        tone: 'success',
+        text: `Imported ${counts.articles ?? 0} articles, ${counts.categories ?? 0} categories, ${
+          counts.brands ?? 0
+        } brands.`,
+      });
+    } catch {
+      setBackupMsg({ tone: 'error', text: 'Selected file is not valid JSON backup data.' });
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const statusBadge = (status: FirestoreConnectionConfig['lastStatus']) => {
     switch (status) {
@@ -1419,11 +1478,34 @@ export function AdminFirestorePanel() {
             </form>
 
             {/* Security & Environment Variables Info */}
-            <section className="bg-surface border border-outline-variant rounded p-5 flex flex-col gap-2 text-xs text-on-surface-variant leading-relaxed">
-              <div className="flex items-center gap-2 text-on-surface font-semibold">
-                <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
-                <span>Credentials &amp; Write Access</span>
+            <section className="bg-surface border border-outline-variant rounded p-5 flex flex-col gap-3 text-xs text-on-surface-variant leading-relaxed">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-on-surface font-semibold">
+                  <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                  <span>Live Sync &amp; Credentials Status</span>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-sm text-[11px] font-bold ${
+                    cloudSyncActive
+                      ? 'bg-success-container text-on-success-container'
+                      : storageMode === 'ephemeral'
+                      ? 'bg-error-container text-on-error-container'
+                      : 'bg-warning-container text-on-warning-container'
+                  }`}
+                >
+                  {cloudSyncActive
+                    ? 'Cloud Sync Active (All Devices)'
+                    : storageMode === 'ephemeral'
+                    ? 'Temporary Memory Only (Vercel)'
+                    : 'Local File Only (Single Server)'}
+                </span>
               </div>
+              {!cloudSyncActive && (
+                <p className="text-on-surface">
+                  Articles saved right now are <strong>not synced to a shared cloud database</strong>,
+                  so other browsers, devices, or Vercel instances can show different or empty data.
+                </p>
+              )}
               <p>
                 For security, private keys and service account secrets are never entered in this
                 panel. Server-side credentials status:{' '}
@@ -1433,10 +1515,13 @@ export function AdminFirestorePanel() {
                 .
               </p>
               <p>
-                To keep your Firestore target configured on Vercel across deployments, add{' '}
-                <span className="font-mono text-on-surface">FIREBASE_PROJECT_ID</span> and{' '}
-                <span className="font-mono text-on-surface">FIREBASE_DATABASE_ID</span> in{' '}
-                <strong>Vercel → Project Settings → Environment Variables</strong>.
+                To sync all articles across every browser, device, and deployment, add{' '}
+                <span className="font-mono text-on-surface">FIREBASE_PROJECT_ID</span>,{' '}
+                <span className="font-mono text-on-surface">FIREBASE_DATABASE_ID</span>, and{' '}
+                <span className="font-mono text-on-surface">FIREBASE_SERVICE_ACCOUNT</span> (service
+                account JSON or base64) in{' '}
+                <strong>Vercel → Project Settings → Environment Variables</strong> (or server
+                Secrets) and redeploy.
                 {envTarget && (
                   <>
                     {' '}
@@ -1445,6 +1530,50 @@ export function AdminFirestorePanel() {
                   </>
                 )}
               </p>
+            </section>
+
+            {/* Export / Import Backup */}
+            <section className="bg-surface border border-outline-variant rounded p-5 flex flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <h2 className="font-headline text-sm font-bold text-on-surface">
+                  Backup &amp; Migrate Content
+                </h2>
+                <p className="text-xs text-on-surface-variant">
+                  Export articles, categories, brands, redirects, media URLs, and settings as JSON
+                  to back up or migrate into a connected Firestore database.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={handleExportBackup}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-surface border border-outline-variant text-on-surface text-xs font-semibold rounded hover:border-primary disabled:opacity-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{busy === 'export' ? 'Exporting…' : 'Export Backup (JSON)'}</span>
+                </button>
+                <label className="inline-flex items-center gap-1.5 px-4 py-2 bg-surface border border-outline-variant text-on-surface text-xs font-semibold rounded hover:border-primary cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{busy === 'import' ? 'Importing…' : 'Import Backup (JSON)'}</span>
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    className="sr-only"
+                    disabled={busy !== null}
+                    onChange={handleImportFile}
+                  />
+                </label>
+              </div>
+              {backupMsg && (
+                <p
+                  className={`text-xs font-medium ${
+                    backupMsg.tone === 'success' ? 'text-success' : 'text-error'
+                  }`}
+                >
+                  {backupMsg.text}
+                </p>
+              )}
             </section>
           </>
         )}
