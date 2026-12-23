@@ -1,0 +1,6 @@
+{
+  "name": "Pixelo India",
+  "description": "Independent digital editorial publication and publishing studio covering India's business, technology, startups, lifestyle, and consumer brands.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

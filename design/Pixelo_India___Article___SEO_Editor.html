@@ -1,0 +1,525 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Article &amp; SEO Editor — Pixelo India Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="3ae223cb36a80af2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#D92332',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#A81724',
+        'on-primary-deep': '#FFFFFF',
+        'primary-tint': '#FDF2F3',
+        'on-primary-tint': '#A81724',
+        'surface': '#FFFFFF',
+        'on-surface': '#171717',
+        'background': '#F8F8F8',
+        'on-background': '#171717',
+        'surface-container-low': '#F8F8F8',
+        'surface-container': '#F2F2F2',
+        'surface-container-high': '#EAEAEA',
+        'on-surface-variant': '#595959',
+        'secondary-text': '#777777',
+        'outline-variant': '#EAEAEA',
+        'outline': '#777777',
+        'inverse-surface': '#171717',
+        'inverse-on-surface': '#FFFFFF',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#166534',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#991B1B',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-1.2px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '700' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Private Owner Admin Sidebar (Shared Admin Shell) -->
+    <aside class="hidden lg:flex lg:w-64 lg:shrink-0 bg-surface border-r border-outline-variant min-h-screen flex-col justify-between">
+      <div class="flex flex-col">
+        <div class="h-16 px-gutter-lg border-b border-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center justify-center w-7 h-7 bg-primary text-on-primary font-headline text-label-lg rounded-sm">P</span>
+            <div class="flex flex-col">
+              <span class="font-headline text-label-lg text-on-surface leading-tight">PIXELO INDIA</span>
+              <span class="font-mono text-label-sm text-on-surface-variant leading-tight">/admin</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-primary" title="Owner Studio">verified_user</span>
+        </div>
+
+        <nav aria-label="Admin navigation" class="p-gutter-md flex flex-col gap-gutter-xs">
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span>Overview</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">article</span>
+            <span>All Articles</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-primary-tint text-on-primary-tint font-body text-label-lg">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_square</span>
+            <span>Create Article</span>
+          </a>
+          <a href="#" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">draft</span>
+              <span>Drafts</span>
+            </span>
+            <span class="font-body text-label-sm px-gutter-sm py-gutter-xs bg-surface-container rounded-sm tabular-nums">14</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">task_alt</span>
+            <span>Published Articles</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">category</span>
+            <span>Categories</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">photo_library</span>
+            <span>Media Library</span>
+          </a>
+
+          <div class="my-gutter-sm border-t border-outline-variant"></div>
+
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">travel_explore</span>
+            <span>SEO Settings</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span>Website Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md border-t border-outline-variant flex items-center gap-gutter-sm">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBHeb1z1N0UZ1aJU8E5OVDC8C51tswTxT8cG0Qwq-CEqfZhqugaTlU1V9dyuJS1BcxXH6MHZEwwZ5xDysC51kYjEMQgCSp2HXdrrBOwv6E1Bmdz_jrOl1KEjV-rIyvHD-4uTF8mLDRvFVsr_GORkEsJs2hGb1fnNh4CUFwvgSYR0ZBXw-MrSlMHB38L_PxLSW_9BMmWr5R7hHCjut4o9jfO3I3ad7FqxyuHGsBwzL0ZcLrG" alt="Editor-in-Chief" class="w-8 h-8 rounded-full object-cover border border-outline-variant" data-stitch-original-src="6b20d068944b9b0e===../../images/author_ananya.jpg">
+        <div class="flex flex-col min-w-0">
+          <span class="font-body text-label-md text-on-surface truncate">Ananya Deshmukh</span>
+          <span class="font-body text-body-sm text-on-surface-variant truncate">Owner · Chief Editor</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Editor Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Sticky Editor Action Bar -->
+      <header class="sticky top-0 z-30 min-h-16 bg-surface border-b border-outline-variant px-gutter-md md:px-gutter-xl flex items-center justify-between gap-gutter-xs sm:gap-gutter-md">
+        <div class="flex items-center gap-gutter-xs sm:gap-gutter-sm min-w-0">
+          <button id="editor-menu-btn" type="button" aria-label="Toggle admin menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 text-on-surface border border-outline-variant rounded shrink-0">
+            <span class="material-symbols-outlined text-[20px]">menu</span>
+          </button>
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <h1 class="font-headline text-title-md sm:text-headline-sm text-on-surface truncate">Article Editor</h1>
+            <span id="editor-status-badge" data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="hidden sm:inline-flex items-center px-gutter-sm py-gutter-xs bg-warning-container text-on-warning-container rounded-sm">
+              <span class="font-body text-label-sm" data-design-text-token="label-sm">Draft</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-xs sm:gap-gutter-sm shrink-0">
+          <button id="save-draft-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center px-gutter-sm sm:px-gutter-md py-gutter-xs bg-surface text-on-surface rounded border border-outline-variant hover:bg-surface-container-low transition-colors duration-state-change">
+            <span class="font-body text-label-md sm:text-label-lg" data-design-text-token="label-lg">Save Draft</span>
+          </button>
+          <button id="publish-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center px-gutter-sm sm:px-gutter-md py-gutter-xs bg-primary text-on-primary rounded border border-primary hover:bg-primary-deep hover:border-primary-deep transition-colors duration-state-change">
+            <span class="font-body text-label-md sm:text-label-lg" data-design-text-token="label-lg">Publish Article</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Mobile Admin Navigation Drawer -->
+      <nav id="editor-mobile-nav" hidden aria-label="Mobile admin navigation" class="lg:hidden bg-surface border-b border-outline-variant p-gutter-md grid grid-cols-2 gap-gutter-xs">
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded text-on-surface font-body text-label-md">Overview</a>
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded text-on-surface font-body text-label-md">All Articles</a>
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded bg-primary-tint text-on-primary-tint font-body text-label-md">Create Article</a>
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded text-on-surface font-body text-label-md">SEO Settings</a>
+      </nav>
+
+      <!-- Editor Two-Column Workspace -->
+      <main class="p-gutter-md md:p-gutter-xl grid grid-cols-1 xl:grid-cols-12 gap-gutter-xl items-start">
+
+        <!-- Left Column: Article Content & Core Fields (7 cols) -->
+        <div class="xl:col-span-7 flex flex-col gap-gutter-lg">
+
+          <!-- Core Story Details Card -->
+          <section class="bg-surface border border-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-sm text-on-surface border-b border-outline-variant pb-gutter-sm">Story Details</h2>
+
+            <!-- Article Title -->
+            <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-md text-on-surface" data-design-text-token="label-md">Article Title</span>
+              <input id="article-title-input" type="text" value="HOPPIN Is Changing India&#39;s Event Ticketing Industry" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-headline text-headline-sm border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+            </label>
+
+            <!-- Auto-Generated & Editable Slug -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <label for="article-slug-input" class="font-body text-label-md text-on-surface">URL Slug (Auto-generated, editable)</label>
+                <button id="regen-slug-btn" type="button" class="font-body text-label-sm text-primary hover:text-primary-deep">Regenerate from title</button>
+              </div>
+              <div class="flex items-center border border-outline-variant rounded overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+                <span class="px-gutter-sm py-gutter-sm bg-surface-container-low text-on-surface-variant font-mono text-mono-sm border-r border-outline-variant whitespace-nowrap">/startups/</span>
+                <input id="article-slug-input" type="text" value="hoppin-event-ticketing-industry" class="flex-1 px-gutter-sm py-gutter-sm bg-surface text-on-surface font-mono text-mono-sm border-0 focus:ring-0 focus:outline-none">
+              </div>
+            </div>
+
+            <!-- Brand Name & Category Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-body text-label-md text-on-surface">Brand Name</span>
+                <input type="text" value="HOPPIN" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-md border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+              </label>
+
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-body text-label-md text-on-surface">Article Category</span>
+                <select id="article-category-select" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-md border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+                  <option value="startups" selected>Startups</option>
+                  <option value="business">Business</option>
+                  <option value="technology">Technology</option>
+                  <option value="lifestyle">Lifestyle</option>
+                  <option value="brands">Brands</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Author & Publication Date Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-body text-label-md text-on-surface">Author Name</span>
+                <input type="text" value="Ananya Deshmukh" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-md border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+              </label>
+
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-body text-label-md text-on-surface">Publication Date</span>
+                <input type="date" value="2026-12-22" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-md border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none tabular-nums">
+              </label>
+            </div>
+
+            <!-- Short Description / Excerpt -->
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-md text-on-surface">Short Description / Excerpt</span>
+              <textarea rows="3" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-md border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">By eliminating hidden convenience fees and replacing static PDFs with rotating cryptographic passes, the Mumbai-based startup is solving live entertainment&#39;s biggest trust deficit.</textarea>
+            </label>
+          </section>
+
+          <!-- Featured Image Upload -->
+          <section class="bg-surface border border-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+              <h2 class="font-headline text-headline-sm text-on-surface">Featured Image</h2>
+              <span class="font-body text-body-sm text-on-surface-variant">16:9 · 1920×1080px</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-gutter-md items-center">
+              <div class="sm:col-span-5 aspect-[16/10] rounded-sm overflow-hidden border border-outline-variant bg-surface-container">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAO5OczTlWyGR6iYbVxmIeDYM8uxkpFMiJAtQ62Hz3SKkRZBUfPzgREjnZdImEZnlRyACqXa5CB4vRLP7_rsIvzuz7bxhJYRfrxX9_WSFez9T7ZIWk_3VGJ3DwcFvQBnPQJHGVYhzwxYk-5qwmI9B7l3UY4lHDSG4PjJvD7hE1tG_N94kKSFfAVHzKY44r7fEbv4wNNgVsrnR3fhOtlfuvmBaAwjHIGeP4DHxWJgLBiDsHA3UrO7upprZhJxHH5Ow" alt="Featured article preview" class="w-full h-full object-cover" data-stitch-original-src="d3bb41aeac9da010===../../images/hero_hoppin_ticketing.jpg">
+              </div>
+              <div class="sm:col-span-7 flex flex-col gap-gutter-sm">
+                <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-low border border-dashed border-outline rounded p-gutter-md flex flex-col items-start gap-gutter-xs hover:border-primary transition-colors duration-state-change cursor-pointer">
+                  <span class="font-body text-label-md text-on-surface" data-design-text-token="label-md">Replace Featured Image</span>
+                  <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Drop JPG, PNG, or WebP here (max 5MB)</span>
+                </div>
+                <label class="flex flex-col gap-gutter-xs">
+                  <span class="font-body text-label-md text-on-surface">Image Alt Text</span>
+                  <input type="text" value="Packed live music arena in Mumbai during a stadium concert" class="w-full px-gutter-sm py-gutter-xs bg-surface text-on-surface font-body text-body-sm border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <!-- Rich Article Content Editor -->
+          <section class="bg-surface border border-outline-variant rounded overflow-hidden flex flex-col">
+            <div class="px-gutter-lg py-gutter-sm bg-surface-container-low border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+              <span class="font-headline text-label-lg text-on-surface">Article Content Editor</span>
+              <div class="flex flex-wrap items-center gap-gutter-xs">
+                <button type="button" aria-label="Heading 2" class="px-gutter-sm py-gutter-xs bg-surface border border-outline-variant rounded-sm font-headline text-label-md text-on-surface hover:border-primary">H2</button>
+                <button type="button" aria-label="Heading 3" class="px-gutter-sm py-gutter-xs bg-surface border border-outline-variant rounded-sm font-headline text-label-md text-on-surface hover:border-primary">H3</button>
+                <button type="button" aria-label="Bold" class="w-8 h-8 inline-flex items-center justify-center bg-surface border border-outline-variant rounded-sm text-on-surface hover:border-primary">
+                  <span class="material-symbols-outlined text-[18px]">format_bold</span>
+                </button>
+                <button type="button" aria-label="Italic" class="w-8 h-8 inline-flex items-center justify-center bg-surface border border-outline-variant rounded-sm text-on-surface hover:border-primary">
+                  <span class="material-symbols-outlined text-[18px]">format_italic</span>
+                </button>
+                <button type="button" aria-label="Quote block" class="w-8 h-8 inline-flex items-center justify-center bg-surface border border-outline-variant rounded-sm text-on-surface hover:border-primary">
+                  <span class="material-symbols-outlined text-[18px]">format_quote</span>
+                </button>
+                <button type="button" aria-label="Insert inline image" class="w-8 h-8 inline-flex items-center justify-center bg-surface border border-outline-variant rounded-sm text-on-surface hover:border-primary">
+                  <span class="material-symbols-outlined text-[18px]">image</span>
+                </button>
+              </div>
+            </div>
+            <textarea rows="10" aria-label="Article body content" class="w-full p-gutter-lg bg-surface text-on-surface font-body text-body-md border-0 focus:ring-0 focus:outline-none leading-relaxed">For nearly a decade, buying a concert ticket in India meant bracing for two unwelcome surprises: a 12% to 18% &#34;convenience fee&#34; revealed only at the final payment screen, and a secondary resale market where bots snapped up front-row inventory within ninety seconds of launch.
+
+## Replacing Static PDFs With Cryptographic Entry
+
+Traditional ticketing platforms still rely on static barcodes or emailed PDFs—formats that can be screenshotted and sold to five different buyers outside a stadium gate. HOPPIN&#39;s mobile pass refreshes its QR payload every 15 seconds, bound to the buyer&#39;s verified device identity.</textarea>
+          </section>
+        </div>
+
+        <!-- Right Column: Live SEO Preview, SEO Settings & Open Graph (5 cols) -->
+        <div class="xl:col-span-5 flex flex-col gap-gutter-lg">
+
+          <!-- Live Google Search / SEO Preview -->
+          <section class="bg-surface border border-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">travel_explore</span>
+                <h2 class="font-headline text-headline-sm text-on-surface">Live Search Preview</h2>
+              </div>
+              <span class="font-body text-label-sm text-success uppercase">SEO Ready</span>
+            </div>
+
+            <div class="p-gutter-md bg-background border border-outline-variant rounded-sm flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="inline-flex items-center justify-center w-5 h-5 bg-primary text-on-primary font-headline text-label-sm rounded-sm">P</span>
+                <div class="flex flex-col">
+                  <span class="font-body text-body-sm text-on-surface leading-tight">Pixelo India</span>
+                  <span id="seo-preview-url" class="font-mono text-body-sm text-on-surface-variant leading-tight break-all">https://pixeloindia.com/startups/hoppin-event-ticketing-industry</span>
+                </div>
+              </div>
+              <h3 id="seo-preview-title" class="font-headline text-title-md text-primary mt-gutter-xs text-balance">
+                HOPPIN Is Changing India&#39;s Event Ticketing Industry | Pixelo India
+              </h3>
+              <p id="seo-preview-desc" class="font-body text-body-sm text-on-surface-variant text-pretty">
+                Discover how Mumbai startup HOPPIN is eliminating hidden ticketing fees and curbing scalping with rotating QR passes across Indian live events.
+              </p>
+            </div>
+          </section>
+
+          <!-- SEO Metadata Fields -->
+          <section class="bg-surface border border-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-sm text-on-surface border-b border-outline-variant pb-gutter-sm">SEO Settings</h2>
+
+            <label class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-body text-label-md text-on-surface">SEO Title</span>
+                <span id="seo-title-count" class="font-body text-body-sm text-on-surface-variant tabular-nums">66 / 70 chars</span>
+              </div>
+              <input id="seo-title-input" type="text" value="HOPPIN Is Changing India&#39;s Event Ticketing Industry | Pixelo India" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-md border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+            </label>
+
+            <label class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-body text-label-md text-on-surface">SEO Meta Description</span>
+                <span id="seo-desc-count" class="font-body text-body-sm text-on-surface-variant tabular-nums">143 / 160 chars</span>
+              </div>
+              <textarea id="seo-desc-input" rows="3" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-md border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">Discover how Mumbai startup HOPPIN is eliminating hidden ticketing fees and curbing scalping with rotating QR passes across Indian live events.</textarea>
+            </label>
+
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-md text-on-surface">SEO Keywords</span>
+              <input type="text" value="HOPPIN India, event ticketing startup, anti-scalping passes, live concerts India" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-sm border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+            </label>
+
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-md text-on-surface">Canonical URL</span>
+              <input id="canonical-url-input" type="url" value="https://pixeloindia.com/startups/hoppin-event-ticketing-industry" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-mono text-mono-sm border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+            </label>
+          </section>
+
+          <!-- Open Graph / Social Sharing -->
+          <section class="bg-surface border border-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-sm text-on-surface border-b border-outline-variant pb-gutter-sm">Social Sharing &amp; Open Graph</h2>
+
+            <div class="flex items-center gap-gutter-md">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAO5OczTlWyGR6iYbVxmIeDYM8uxkpFMiJAtQ62Hz3SKkRZBUfPzgREjnZdImEZnlRyACqXa5CB4vRLP7_rsIvzuz7bxhJYRfrxX9_WSFez9T7ZIWk_3VGJ3DwcFvQBnPQJHGVYhzwxYk-5qwmI9B7l3UY4lHDSG4PjJvD7hE1tG_N94kKSFfAVHzKY44r7fEbv4wNNgVsrnR3fhOtlfuvmBaAwjHIGeP4DHxWJgLBiDsHA3UrO7upprZhJxHH5Ow" alt="Open Graph preview" class="w-24 h-14 object-cover rounded-sm border border-outline-variant shrink-0" data-stitch-original-src="d3bb41aeac9da010===../../images/hero_hoppin_ticketing.jpg">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-body text-label-md text-on-surface">Social Sharing Image (OG Image)</span>
+                <span class="font-body text-body-sm text-on-surface-variant">Synced with Featured Image (1200×630)</span>
+              </div>
+            </div>
+
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-md text-on-surface">Open Graph Title</span>
+              <input type="text" value="HOPPIN Is Changing India&#39;s Event Ticketing Industry" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-md border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+            </label>
+
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-md text-on-surface">Open Graph Description</span>
+              <textarea rows="2" class="w-full px-gutter-md py-gutter-sm bg-surface text-on-surface font-body text-body-sm border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">Zero hidden fees and rotating QR passes for India&#39;s live entertainment economy.</textarea>
+            </label>
+          </section>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const titleInput = document.getElementById('article-title-input');
+      const slugInput = document.getElementById('article-slug-input');
+      const catSelect = document.getElementById('article-category-select');
+      const regenBtn = document.getElementById('regen-slug-btn');
+
+      const seoTitleInput = document.getElementById('seo-title-input');
+      const seoDescInput = document.getElementById('seo-desc-input');
+      const canonicalInput = document.getElementById('canonical-url-input');
+
+      const previewUrl = document.getElementById('seo-preview-url');
+      const previewTitle = document.getElementById('seo-preview-title');
+      const previewDesc = document.getElementById('seo-preview-desc');
+      const titleCount = document.getElementById('seo-title-count');
+      const descCount = document.getElementById('seo-desc-count');
+
+      let slugManuallyEdited = false;
+
+      function toSlug(text) {
+        return text
+          .toLowerCase()
+          .replace(/['’]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+
+      function syncUrlPreview() {
+        const cat = catSelect ? catSelect.value : 'startups';
+        const slug = slugInput ? slugInput.value.trim() : '';
+        const fullUrl = 'https://pixeloindia.com/' + cat + '/' + slug;
+        if (previewUrl) previewUrl.textContent = fullUrl;
+        if (canonicalInput) canonicalInput.value = fullUrl;
+      }
+
+      if (titleInput && slugInput) {
+        titleInput.addEventListener('input', () => {
+          if (!slugManuallyEdited) {
+            slugInput.value = toSlug(titleInput.value);
+            syncUrlPreview();
+          }
+        });
+        slugInput.addEventListener('input', () => {
+          slugManuallyEdited = true;
+          syncUrlPreview();
+        });
+      }
+
+      if (regenBtn && titleInput && slugInput) {
+        regenBtn.addEventListener('click', () => {
+          slugManuallyEdited = false;
+          slugInput.value = toSlug(titleInput.value);
+          syncUrlPreview();
+        });
+      }
+
+      if (catSelect) {
+        catSelect.addEventListener('change', syncUrlPreview);
+      }
+
+      if (seoTitleInput && previewTitle && titleCount) {
+        seoTitleInput.addEventListener('input', () => {
+          previewTitle.textContent = seoTitleInput.value;
+          titleCount.textContent = seoTitleInput.value.length + ' / 70 chars';
+        });
+      }
+
+      if (seoDescInput && previewDesc && descCount) {
+        seoDescInput.addEventListener('input', () => {
+          previewDesc.textContent = seoDescInput.value;
+          descCount.textContent = seoDescInput.value.length + ' / 160 chars';
+        });
+      }
+
+      const publishBtn = document.getElementById('publish-btn');
+      const statusBadge = document.getElementById('editor-status-badge');
+      if (publishBtn && statusBadge) {
+        publishBtn.addEventListener('click', () => {
+          statusBadge.className = 'inline-flex items-center px-gutter-sm py-gutter-xs bg-success-container text-on-success-container rounded-sm';
+          statusBadge.innerHTML = '<span class="font-body text-label-sm" data-design-text-token="label-sm">Published</span>';
+        });
+      }
+
+      const menuBtn = document.getElementById('editor-menu-btn');
+      const mobileNav = document.getElementById('editor-mobile-nav');
+      if (menuBtn && mobileNav) {
+        menuBtn.addEventListener('click', () => {
+          if (mobileNav.hasAttribute('hidden')) mobileNav.removeAttribute('hidden');
+          else mobileNav.setAttribute('hidden', '');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

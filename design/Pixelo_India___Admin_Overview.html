@@ -1,0 +1,446 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Overview — Pixelo India Publishing Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="3ae223cb36a80af2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#D92332',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#A81724',
+        'on-primary-deep': '#FFFFFF',
+        'primary-tint': '#FDF2F3',
+        'on-primary-tint': '#A81724',
+        'surface': '#FFFFFF',
+        'on-surface': '#171717',
+        'background': '#F8F8F8',
+        'on-background': '#171717',
+        'surface-container-low': '#F8F8F8',
+        'surface-container': '#F2F2F2',
+        'surface-container-high': '#EAEAEA',
+        'on-surface-variant': '#595959',
+        'secondary-text': '#777777',
+        'outline-variant': '#EAEAEA',
+        'outline': '#777777',
+        'inverse-surface': '#171717',
+        'inverse-on-surface': '#FFFFFF',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#166534',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#991B1B',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-1.2px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '700' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Private Owner Admin Sidebar (Shared Admin Shell) -->
+    <aside id="admin-sidebar" class="hidden lg:flex lg:w-64 lg:shrink-0 bg-surface border-r border-outline-variant min-h-screen flex-col justify-between">
+      <div class="flex flex-col">
+        <!-- Studio Brand -->
+        <div class="h-16 px-gutter-lg border-b border-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center justify-center w-7 h-7 bg-primary text-on-primary font-headline text-label-lg rounded-sm">P</span>
+            <div class="flex flex-col">
+              <span class="font-headline text-label-lg text-on-surface leading-tight">PIXELO INDIA</span>
+              <span class="font-mono text-label-sm text-on-surface-variant leading-tight">/admin</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-primary" title="Owner Studio">verified_user</span>
+        </div>
+
+        <!-- Sidebar Navigation -->
+        <nav aria-label="Admin navigation" class="p-gutter-md flex flex-col gap-gutter-xs">
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-primary-tint text-on-primary-tint font-body text-label-lg">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span>Overview</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">article</span>
+            <span>All Articles</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_square</span>
+            <span>Create Article</span>
+          </a>
+          <a href="#" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">draft</span>
+              <span>Drafts</span>
+            </span>
+            <span class="font-body text-label-sm px-gutter-sm py-gutter-xs bg-surface-container rounded-sm tabular-nums">14</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">task_alt</span>
+            <span>Published Articles</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">category</span>
+            <span>Categories</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">photo_library</span>
+            <span>Media Library</span>
+          </a>
+
+          <div class="my-gutter-sm border-t border-outline-variant"></div>
+
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">travel_explore</span>
+            <span>SEO Settings</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span>Website Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Owner Identity Footer -->
+      <div class="p-gutter-md border-t border-outline-variant flex items-center gap-gutter-sm">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBHeb1z1N0UZ1aJU8E5OVDC8C51tswTxT8cG0Qwq-CEqfZhqugaTlU1V9dyuJS1BcxXH6MHZEwwZ5xDysC51kYjEMQgCSp2HXdrrBOwv6E1Bmdz_jrOl1KEjV-rIyvHD-4uTF8mLDRvFVsr_GORkEsJs2hGb1fnNh4CUFwvgSYR0ZBXw-MrSlMHB38L_PxLSW_9BMmWr5R7hHCjut4o9jfO3I3ad7FqxyuHGsBwzL0ZcLrG" alt="Editor-in-Chief" class="w-8 h-8 rounded-full object-cover border border-outline-variant" data-stitch-original-src="6b20d068944b9b0e===../../images/author_ananya.jpg">
+        <div class="flex flex-col min-w-0">
+          <span class="font-body text-label-md text-on-surface truncate">Ananya Deshmukh</span>
+          <span class="font-body text-body-sm text-on-surface-variant truncate">Owner · Chief Editor</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Admin Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Studio Header -->
+      <header class="h-16 bg-surface border-b border-outline-variant px-gutter-md md:px-gutter-xl flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <button id="admin-menu-btn" type="button" aria-label="Toggle admin sidebar" class="lg:hidden inline-flex items-center justify-center w-9 h-9 text-on-surface border border-outline-variant rounded shrink-0">
+            <span class="material-symbols-outlined text-[20px]">menu</span>
+          </button>
+          <div class="flex flex-col min-w-0">
+            <h1 class="font-headline text-title-md sm:text-headline-sm text-on-surface truncate">Editorial Overview</h1>
+            <span class="font-body text-body-sm text-on-surface-variant hidden sm:inline">Private publishing control room · pixeloindia.com</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="#" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs bg-surface text-on-surface rounded border border-outline-variant hover:bg-surface-container-low transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">View Live Site</span>
+          </a>
+          <a href="#" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center gap-gutter-xs px-gutter-sm sm:px-gutter-md py-gutter-xs bg-primary text-on-primary rounded border border-primary hover:bg-primary-deep hover:border-primary-deep transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_square</span>
+            <span class="font-body text-label-md sm:text-label-lg" data-design-text-token="label-lg">Create Article</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Mobile Admin Navigation Drawer -->
+      <nav id="admin-mobile-nav" hidden aria-label="Mobile admin navigation" class="lg:hidden bg-surface border-b border-outline-variant p-gutter-md grid grid-cols-2 gap-gutter-xs">
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded bg-primary-tint text-on-primary-tint font-body text-label-md">Overview</a>
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded text-on-surface font-body text-label-md">All Articles</a>
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded text-on-surface font-body text-label-md">Create Article</a>
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded text-on-surface font-body text-label-md">Drafts (14)</a>
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded text-on-surface font-body text-label-md">Published</a>
+        <a href="#" class="px-gutter-sm py-gutter-xs rounded text-on-surface font-body text-label-md">SEO Settings</a>
+      </nav>
+
+      <!-- Overview Content -->
+      <main class="p-gutter-md md:p-gutter-xl flex flex-col gap-gutter-xl">
+
+        <!-- KPI Metrics Row -->
+        <section aria-label="Publication metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface border border-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">Total Articles</h2>
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">library_books</span>
+            </header>
+            <div>
+              <p class="font-headline text-display-md text-on-surface tabular-nums" data-design-text-token="display-md">156</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">Across 5 editorial desks</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface border border-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">Published Articles</h2>
+              <span class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
+            </header>
+            <div>
+              <p class="font-headline text-display-md text-on-surface tabular-nums" data-design-text-token="display-md">142</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">+12 published in Dec 2026</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface border border-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">Draft Articles</h2>
+              <span class="material-symbols-outlined text-[20px] text-warning" aria-hidden="true">edit_note</span>
+            </header>
+            <div>
+              <p class="font-headline text-display-md text-on-surface tabular-nums" data-design-text-token="display-md">14</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">4 awaiting SEO review</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface border border-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">SEO Health</h2>
+              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">travel_explore</span>
+            </header>
+            <div>
+              <p class="font-headline text-display-md text-on-surface tabular-nums" data-design-text-token="display-md">98%</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">Canonical &amp; OG tags valid</p>
+            </div>
+          </article>
+        </section>
+
+        <!-- Recently Published Articles Table -->
+        <section class="flex flex-col gap-gutter-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-surface">Recently Published &amp; Active Drafts</h2>
+              <p class="font-body text-body-sm text-on-surface-variant">Manage headlines, URL slugs, and publication status.</p>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <select aria-label="Filter by status" class="px-gutter-md py-gutter-xs bg-surface text-on-surface font-body text-label-md border border-outline-variant rounded focus:border-primary focus:ring-1 focus:ring-primary">
+                <option value="all">All Statuses</option>
+                <option value="published">Published</option>
+                <option value="draft">Drafts</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="w-full overflow-x-auto">
+            <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full border border-outline-variant rounded bg-surface overflow-hidden">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-container-low border-b border-outline-variant">
+                  <tr>
+                    <th scope="col" class="px-gutter-md py-gutter-sm">
+                      <span class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">Article &amp; Slug</span>
+                    </th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm">
+                      <span class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">Category</span>
+                    </th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm">
+                      <span class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">Author</span>
+                    </th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm">
+                      <span class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">Status</span>
+                    </th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm">
+                      <span class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">Date</span>
+                    </th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm text-right">
+                      <span class="font-body text-label-md text-on-surface-variant uppercase" data-design-text-token="label-md">Action</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant">
+                  <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                    <td class="px-gutter-md py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-body text-body-md font-semibold text-on-surface" data-design-text-token="body-md">HOPPIN Is Changing India&#39;s Event Ticketing Industry</span>
+                        <span class="font-mono text-mono-sm text-on-surface-variant">/startups/hoppin-event-ticketing-industry</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-label-sm text-primary uppercase">Startups</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-body-sm text-on-surface">Ananya Deshmukh</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center px-gutter-sm py-gutter-xs bg-success-container text-on-success-container rounded-sm">
+                        <span class="font-body text-label-sm" data-design-text-token="label-sm">Published</span>
+                      </span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">22 Dec 2026</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md text-right">
+                      <a href="#" class="font-body text-label-md text-primary hover:text-primary-deep">Edit</a>
+                    </td>
+                  </tr>
+
+                  <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                    <td class="px-gutter-md py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-body text-body-md font-semibold text-on-surface" data-design-text-token="body-md">Inside Gujarat&#39;s First Commercial Semiconductor Assembly Line</span>
+                        <span class="font-mono text-mono-sm text-on-surface-variant">/technology/gujarat-semiconductor-assembly-line</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-label-sm text-primary uppercase">Technology</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-body-sm text-on-surface">Rohan Kulkarni</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center px-gutter-sm py-gutter-xs bg-success-container text-on-success-container rounded-sm">
+                        <span class="font-body text-label-sm" data-design-text-token="label-sm">Published</span>
+                      </span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">21 Dec 2026</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md text-right">
+                      <a href="#" class="font-body text-label-md text-primary hover:text-primary-deep">Edit</a>
+                    </td>
+                  </tr>
+
+                  <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                    <td class="px-gutter-md py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-body text-body-md font-semibold text-on-surface" data-design-text-token="body-md">Bengaluru&#39;s Seed-Stage Founders Choose Profitability Over Blitzscaling</span>
+                        <span class="font-mono text-mono-sm text-on-surface-variant">/startups/bengaluru-seed-stage-profitability</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-label-sm text-primary uppercase">Startups</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-body-sm text-on-surface">Ananya Deshmukh</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center px-gutter-sm py-gutter-xs bg-success-container text-on-success-container rounded-sm">
+                        <span class="font-body text-label-sm" data-design-text-token="label-sm">Published</span>
+                      </span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">20 Dec 2026</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md text-right">
+                      <a href="#" class="font-body text-label-md text-primary hover:text-primary-deep">Edit</a>
+                    </td>
+                  </tr>
+
+                  <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                    <td class="px-gutter-md py-gutter-md">
+                      <div class="flex flex-col">
+                        <span class="font-body text-body-md font-semibold text-on-surface" data-design-text-token="body-md">India&#39;s EV Two-Wheeler Battery Swapping Economics in 2027</span>
+                        <span class="font-mono text-mono-sm text-on-surface-variant">/business/ev-battery-swapping-economics-2027</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-label-sm text-primary uppercase">Business</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-body-sm text-on-surface">Meera Nair</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="inline-flex items-center px-gutter-sm py-gutter-xs bg-warning-container text-on-warning-container rounded-sm">
+                        <span class="font-body text-label-sm" data-design-text-token="label-sm">Draft</span>
+                      </span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md">
+                      <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">22 Dec 2026</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-md text-right">
+                      <a href="#" class="font-body text-label-md text-primary hover:text-primary-deep">Resume</a>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('admin-menu-btn');
+      const nav = document.getElementById('admin-mobile-nav');
+      if (btn && nav) {
+        btn.addEventListener('click', () => {
+          if (nav.hasAttribute('hidden')) nav.removeAttribute('hidden');
+          else nav.setAttribute('hidden', '');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

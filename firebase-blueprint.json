@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Pixelo India publishing studio administrator record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "editor"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Editorial story or draft managed through the Pixelo India Admin Studio.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 180, "pattern": "^[a-z0-9\\-]+$" },
+        "brandName": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authorRole": { "type": "string", "maxLength": 120 },
+        "excerpt": { "type": "string", "maxLength": 600 },
+        "content": { "type": "string", "maxLength": 120000 },
+        "featuredImage": { "type": "string", "maxLength": 1200 },
+        "imageAlt": { "type": "string", "maxLength": 300 },
+        "imageCaption": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "featured": { "type": "boolean" },
+        "trendingRank": { "type": "integer" },
+        "readTimeMinutes": { "type": "integer" },
+        "tags": { "type": "array", "maxLength": 10 },
+        "publishedAt": { "type": "string", "maxLength": 40 },
+        "seoTitle": { "type": "string", "maxLength": 180 },
+        "metaDescription": { "type": "string", "maxLength": 400 },
+        "seoKeywords": { "type": "string", "maxLength": 400 },
+        "canonicalUrl": { "type": "string", "maxLength": 500 },
+        "ogTitle": { "type": "string", "maxLength": 180 },
+        "ogDescription": { "type": "string", "maxLength": 400 },
+        "ogImage": { "type": "string", "maxLength": 1200 },
+        "noIndex": { "type": "boolean" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "title", "slug", "category", "authorName", "excerpt", "content",
+        "status", "featured", "readTimeMinutes", "tags", "publishedAt",
+        "noIndex", "ownerUid", "createdAt", "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Editorial section controlling public navigation and archive filtering.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 300 },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "description", "order", "createdAt", "updatedAt"]
+    },
+    "Brand": {
+      "title": "Brand",
+      "description": "Homepage Featured Brands spotlight card managed from Admin Studio.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sector": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "image": { "type": "string", "maxLength": 1200 },
+        "imageAlt": { "type": "string", "maxLength": 300 },
+        "category": { "type": "string", "maxLength": 80 },
+        "searchQuery": { "type": "string", "maxLength": 100 },
+        "storyCount": { "type": "integer" },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sector", "name", "description", "category", "searchQuery", "order", "createdAt", "updatedAt"]
+    },
+    "SlugRedirect": {
+      "title": "SlugRedirect",
+      "description": "Permanent 301 redirect mapping old published slugs to updated slugs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromCategory": { "type": "string", "maxLength": 80 },
+        "fromSlug": { "type": "string", "minLength": 1, "maxLength": 180, "pattern": "^[a-z0-9\\-]+$" },
+        "toCategory": { "type": "string", "maxLength": 80 },
+        "toSlug": { "type": "string", "minLength": 1, "maxLength": 180, "pattern": "^[a-z0-9\\-]+$" },
+        "articleId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fromCategory", "fromSlug", "toCategory", "toSlug", "articleId", "createdAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Registered external or hosted media URL reusable across articles and brands.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "alt": { "type": "string", "maxLength": 300 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "sizeBytes": { "type": "integer" },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "url", "alt", "mimeType", "sizeBytes", "uploadedAt"]
+    },
+    "ContactSubmission": {
+      "title": "ContactSubmission",
+      "description": "Private contact inquiry submitted from the public Contact page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "brandName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "read": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "resolved"] },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderName", "email", "message", "read", "status", "submittedAt"]
+    },
+    "Subscriber": {
+      "title": "Subscriber",
+      "description": "Private newsletter subscriber record submitted from the public signup form.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "subscribedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "subscribedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global customizable branding, copy, newsletter, legal pages, and SEO settings.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "brandMark": { "type": "string", "maxLength": 4 },
+        "brandPrimaryPart": { "type": "string", "maxLength": 40 },
+        "brandAccentPart": { "type": "string", "maxLength": 40 },
+        "tagline": { "type": "string", "maxLength": 400 },
+        "siteUrl": { "type": "string", "maxLength": 300 },
+        "editorialEmail": { "type": "string", "maxLength": 200 },
+        "cities": { "type": "string", "maxLength": 160 },
+        "defaultSeoTitle": { "type": "string", "maxLength": 180 },
+        "defaultMetaDescription": { "type": "string", "maxLength": 400 },
+        "allowIndexing": { "type": "boolean" },
+        "newsletterKicker": { "type": "string", "maxLength": 80 },
+        "newsletterHeading": { "type": "string", "maxLength": 200 },
+        "newsletterDescription": { "type": "string", "maxLength": 400 },
+        "newsletterCtaLabel": { "type": "string", "maxLength": 40 },
+        "aboutTitle": { "type": "string", "maxLength": 200 },
+        "aboutBody": { "type": "string", "maxLength": 10000 },
+        "privacyTitle": { "type": "string", "maxLength": 200 },
+        "privacyBody": { "type": "string", "maxLength": 10000 },
+        "termsTitle": { "type": "string", "maxLength": 200 },
+        "termsBody": { "type": "string", "maxLength": 10000 },
+        "footerCopyright": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteName", "tagline", "siteUrl", "editorialEmail", "allowIndexing", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin accounts with verified email access to the CMS."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Published editorial articles (public read) and private drafts (admin read/write)."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Editorial categories powering navigation and archives."
+    },
+    "/brands/{brandId}": {
+      "schema": { "$ref": "#/entities/Brand" },
+      "description": "Featured brand spotlight entries displayed on the homepage."
+    },
+    "/redirects/{redirectId}": {
+      "schema": { "$ref": "#/entities/SlugRedirect" },
+      "description": "Permanent 301 redirect rules between old and new article slugs."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Hosted media library URL references."
+    },
+    "/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/ContactSubmission" },
+      "description": "Contact form inquiries (public create, admin-only read/update/delete)."
+    },
+    "/subscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/Subscriber" },
+      "description": "Newsletter signups (public create, admin-only read/delete)."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site customization, branding, legal text, and SEO defaults."
+    }
+  }
+}

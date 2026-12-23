@@ -1,0 +1,333 @@
+Build Pixelo India as a fully functional, production-ready editorial publishing platform using a Vercel-first serverless architecture.
+IMPORTANT: The entire application must be deployable directly to Vercel. Do not require a separately deployed backend, VPS, Docker container, dedicated Node.js server or self-managed infrastructure.
+1. Mandatory Technology Stack
+Use the following architecture:
+
+
+Framework: Next.js with App Router.
+
+Language: TypeScript.
+
+Hosting: Vercel.
+
+Database: Supabase PostgreSQL.
+
+Image Storage: Supabase Storage.
+
+Authentication: Supabase Auth.
+
+Backend: Next.js Server Actions and Route Handlers running on Vercel Serverless Functions.
+
+Styling: Tailwind CSS.
+
+UI: Modern, responsive components.
+All backend operations must run through Vercel's serverless infrastructure.
+Supabase must be used as a managed external database and storage service. Do not build or deploy a separate backend server.
+2. Database Integration
+Connect the application to a real Supabase PostgreSQL database.
+Create all required tables and SQL migrations.
+Required tables:
+
+
+articles
+
+categories
+
+contacts
+
+slug_redirects
+
+admin_profiles
+All article data must persist in the database.
+Never use localStorage, browser memory, static JSON or mock arrays as the primary database.
+Implement:
+
+
+Database schema.
+
+Proper foreign keys.
+
+Unique slug constraints.
+
+Database indexes.
+
+Created and updated timestamps.
+
+Secure Row Level Security (RLS).
+
+Server-side database operations.
+Provide the complete SQL migration file so the database can be initialized easily.
+3. Instant Article Publishing — CRITICAL
+This is one of the most important requirements.
+When the admin clicks Publish:
+
+
+Validate the article.
+
+Save the complete article to Supabase PostgreSQL.
+
+Change its status to published.
+
+Save the publication timestamp.
+
+Make the article publicly accessible immediately.
+
+Update the relevant sitemap data.
+
+Invalidate any cached article or homepage routes.
+
+Display a successful publishing confirmation with the article URL.
+The article must be accessible immediately after a successful publish operation.
+Do not implement delayed publishing, manual deployment, static rebuild requirements or unnecessary background queues.
+Do not depend on Vercel redeployment whenever an article is published.
+Use dynamic server-side rendering or appropriate on-demand cache invalidation with revalidatePath and revalidateTag.
+Avoid stale caching that causes newly published articles to remain invisible.
+A published article must remain available even after the admin logs out or closes the browser.
+4. Article Management
+Implement complete CRUD functionality.
+Admin can:
+
+
+Create articles.
+
+Edit articles.
+
+Publish articles.
+
+Save drafts.
+
+Unpublish articles.
+
+Delete articles.
+
+Preview drafts.
+
+Change article slugs.
+
+Manage article categories.
+Draft articles must never be publicly accessible.
+Only published articles should appear on public pages.
+5. Automatic Slug Management
+Automatically generate URL slugs from article titles.
+Example:
+Title: HOPPIN Introduces a New Event Booking Experience
+Slug: hoppin-introduces-new-event-booking-experience
+Requirements:
+
+
+Lowercase.
+
+Hyphen-separated.
+
+Remove unnecessary special characters.
+
+Allow manual editing.
+
+Check duplicate slugs in the database.
+
+Handle concurrent duplicate slug submissions.
+
+Support Hindi transliteration where possible.
+If an already published slug changes, automatically store the old and new slug and implement a permanent 301 redirect.
+6. SEO System
+Implement individual SEO settings for every article:
+
+
+SEO Title.
+
+Meta Description.
+
+SEO Keywords.
+
+Canonical URL.
+
+Open Graph Title.
+
+Open Graph Description.
+
+Open Graph Image.
+
+Image Alt Text.
+
+Index / Noindex control.
+Implement:
+
+
+Dynamic sitemap.xml.
+
+robots.txt.
+
+Article JSON-LD structured data.
+
+Breadcrumb structured data.
+
+Proper canonical URLs.
+
+Server-rendered metadata.
+
+Social sharing previews.
+Newly published articles must automatically be included in the sitemap without requiring deployment.
+7. Image Upload System
+Use Supabase Storage for all uploaded article images.
+Requirements:
+
+
+Featured image upload.
+
+Inline article image upload.
+
+Image preview.
+
+Image replacement.
+
+Image deletion.
+
+File type validation.
+
+File size validation.
+
+Unique file names.
+
+Public read access for published media.
+
+Secure upload permissions for admin only.
+Never store uploaded image files as base64 inside PostgreSQL.
+Store image URLs and metadata in the articles database.
+8. Admin Authentication and Security
+Implement secure owner-only admin authentication.
+
+
+No public registration.
+
+No public publishing access.
+
+Protect all admin pages and API endpoints.
+
+Use Supabase Auth.
+
+Validate admin authorization on the server.
+
+Configure secure cookies and sessions.
+
+Never expose service_role keys in frontend code.
+
+Use environment variables for all credentials.
+
+Apply RLS policies.
+Do not rely only on hiding admin buttons or frontend route protection.
+9. Contact Inbox
+Implement a working contact form.
+Save all submissions in Supabase.
+Admin can view:
+
+
+Sender name.
+
+Brand name.
+
+Email.
+
+Phone.
+
+Subject.
+
+Message.
+
+Submission date.
+
+Read/unread status.
+
+Pending/resolved status.
+Use a configured email provider for optional email notifications.
+10. Vercel Deployment Requirements
+The complete project must be compatible with direct Vercel deployment.
+Use:
+
+
+Next.js App Router.
+
+Vercel Serverless Functions.
+
+Server Actions.
+
+Route Handlers.
+
+Supabase managed services.
+Create a .env.example file containing:
+NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= SUPABASE_SERVICE_ROLE_KEY= NEXT_PUBLIC_SITE_URL= ADMIN_EMAIL=
+Keep all sensitive keys server-side.
+Configure the project so that:
+
+
+The source code can be pushed to GitHub.
+
+The GitHub repository can be imported into Vercel.
+
+Environment variables can be added in Vercel.
+
+Supabase SQL migrations can be executed.
+
+The website can be deployed.
+
+The admin can log in.
+
+Articles can be published and accessed immediately.
+No separate backend deployment should be necessary.
+11. Performance and Reliability
+
+
+Use optimized server rendering.
+
+Use Next.js image optimization where appropriate.
+
+Implement database error handling.
+
+Implement loading and empty states.
+
+Prevent duplicate submissions.
+
+Add proper validation.
+
+Handle database connection failures gracefully.
+
+Use pagination for large article collections.
+
+Ensure responsive performance.
+Do not introduce unnecessary third-party services.
+12. Final Testing Requirements
+Before declaring the project complete, verify:
+
+
+Admin login works.
+
+Article creation works.
+
+Slug generation works.
+
+Slug uniqueness works.
+
+Image uploads persist.
+
+Draft saving works.
+
+Publishing works.
+
+Newly published articles are immediately accessible.
+
+Homepage reflects newly published articles.
+
+Sitemap updates without redeployment.
+
+SEO metadata is correctly rendered.
+
+Old slugs redirect correctly.
+
+Contact submissions persist.
+
+Admin routes are protected.
+
+Application works after a fresh Vercel deployment.
+Do not provide a fake working demo.
+Deliver the complete source code, SQL migration files, environment variable instructions and deployment instructions.
+The final result must be a real, database-connected, Vercel-deployable production application.
+PRIORITY: Instant publishing, permanent database storage, secure admin access and zero requirement for a separately deployed backend. You can hotlink images from the html
