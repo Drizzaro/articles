@@ -38,6 +38,19 @@ const EMPTY_SETTINGS: WebsiteSettings = {
 };
 
 export type AuthSource = 'env' | 'claimed' | 'unset';
+export type StorageMode = 'persistent' | 'ephemeral';
+
+async function readJsonSafe(res: Response): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return {
+      error: `Server returned HTTP ${res.status} without JSON. Make sure the /api backend is deployed and running.`,
+    };
+  }
+}
 
 function loadBookmarks(): string[] {
   try {
@@ -59,6 +72,8 @@ export interface SaveArticleResult {
 interface StoreContextValue {
   authReady: boolean;
   authSource: AuthSource;
+  isVercel: boolean;
+  storageMode: StorageMode;
   loading: boolean;
   isAdmin: boolean;
   articles: ArticleRecord[];
@@ -139,6 +154,8 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [authSource, setAuthSource] = useState<AuthSource>('unset');
+  const [isVercel, setIsVercel] = useState(false);
+  const [storageMode, setStorageMode] = useState<StorageMode>('persistent');
   const [loading, setLoading] = useState(true);
   // Session token held strictly in JS/React memory (never stored in localStorage/sessionStorage)
   const [sessionToken, setSessionToken] = useState<string | null>(null);
@@ -223,6 +240,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setContacts(Array.isArray(data.contacts) ? data.contacts : []);
       setSubscribers(Array.isArray(data.subscribers) ? data.subscribers : []);
       if (data.authSource) setAuthSource(data.authSource as AuthSource);
+      if (typeof data.isVercel === 'boolean') setIsVercel(data.isVercel);
+      if (data.storageMode === 'ephemeral' || data.storageMode === 'persistent') {
+        setStorageMode(data.storageMode);
+      }
     },
     [apiFetch, sessionToken]
   );
@@ -238,8 +259,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           refreshPublicData(),
         ]);
         if (statusRes.ok && active) {
-          const statusData = await statusRes.json();
-          setAuthSource(statusData.source as AuthSource);
+          const statusData = await readJsonSafe(statusRes);
+          if (statusData.source) setAuthSource(statusData.source as AuthSource);
+          if (typeof statusData.isVercel === 'boolean') setIsVercel(statusData.isVercel);
+          if (statusData.storageMode === 'ephemeral' || statusData.storageMode === 'persistent') {
+            setStorageMode(statusData.storageMode);
+          }
         }
       } finally {
         if (active) {
@@ -276,37 +301,51 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setupAccessCode = async (code: string) => {
-    const res = await fetch('/api/auth/setup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.token) {
-      return { ok: false, error: data.error || 'Could not set access code.' };
+    try {
+      const res = await fetch('/api/auth/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok || typeof data.token !== 'string') {
+        return { ok: false, error: (data.error as string) || 'Could not set access code.' };
+      }
+      setAuthSource('claimed');
+      setSessionToken(data.token);
+      setIsAdmin(true);
+      await Promise.all([refreshPublicData(), refreshAdminData(data.token)]);
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: 'Unable to reach /api/auth/setup. Confirm your backend server or Vercel API is running.',
+      };
     }
-    setAuthSource('claimed');
-    setSessionToken(data.token);
-    setIsAdmin(true);
-    await Promise.all([refreshPublicData(), refreshAdminData(data.token)]);
-    return { ok: true };
   };
 
   const loginWithCode = async (code: string) => {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.token) {
-      return { ok: false, error: data.error || 'Invalid access code.' };
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = await readJsonSafe(res);
+      if (!res.ok || typeof data.token !== 'string') {
+        return { ok: false, error: (data.error as string) || 'Invalid access code.' };
+      }
+      if (data.source) setAuthSource(data.source as AuthSource);
+      setSessionToken(data.token);
+      setIsAdmin(true);
+      await Promise.all([refreshPublicData(), refreshAdminData(data.token)]);
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: 'Unable to reach /api/auth/login. Confirm your backend server or Vercel API is running.',
+      };
     }
-    if (data.source) setAuthSource(data.source as AuthSource);
-    setSessionToken(data.token);
-    setIsAdmin(true);
-    await Promise.all([refreshPublicData(), refreshAdminData(data.token)]);
-    return { ok: true };
   };
 
   const changeAccessCode = async (currentCode: string, newCode: string) => {
@@ -527,6 +566,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         authReady,
         authSource,
+        isVercel,
+        storageMode,
         loading,
         isAdmin,
         articles,

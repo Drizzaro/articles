@@ -37,6 +37,8 @@ export function AdminShell({ activeSection, onNavigate, children }: AdminShellPr
   const {
     authReady,
     authSource,
+    isVercel,
+    storageMode,
     isAdmin,
     setupAccessCode,
     loginWithCode,
@@ -131,10 +133,20 @@ export function AdminShell({ activeSection, onNavigate, children }: AdminShellPr
             </h1>
             <p className="font-body text-xs text-on-surface-variant leading-relaxed">
               {isSetupMode
-                ? 'First-time setup: choose your private admin access code. It is hashed securely on the server and locks this setup screen once saved. You can also override it anytime via ADMIN_ACCESS_CODE in Settings → Secrets.'
+                ? isVercel
+                  ? 'On Vercel, add ADMIN_ACCESS_CODE in Project Settings → Environment Variables and redeploy so your passcode persists across serverless instances.'
+                  : 'First-time setup: choose your private admin access code. It is hashed securely on the server and locks this setup screen once saved. You can also override it anytime via ADMIN_ACCESS_CODE in Settings → Secrets.'
                 : 'Enter your private admin access code to unlock publishing, media, brands, SEO, and website settings.'}
             </p>
           </div>
+
+          {isSetupMode && isVercel && (
+            <div className="px-3.5 py-2.5 bg-warning-container text-on-warning-container border border-warning/20 rounded-sm text-xs leading-relaxed">
+              <strong>Vercel setup required:</strong> Go to{' '}
+              <span className="font-mono">Project Settings → Environment Variables</span>, add{' '}
+              <span className="font-mono">ADMIN_ACCESS_CODE</span>, then redeploy.
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5">
@@ -188,7 +200,7 @@ export function AdminShell({ activeSection, onNavigate, children }: AdminShellPr
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (isSetupMode && isVercel)}
               className="w-full py-2.5 px-4 bg-primary text-on-primary text-sm font-semibold rounded hover:bg-primary-deep disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               {submitting ? (
@@ -409,6 +421,14 @@ export function AdminShell({ activeSection, onNavigate, children }: AdminShellPr
               </button>
             ))}
           </nav>
+        )}
+
+        {storageMode === 'ephemeral' && (
+          <div className="bg-warning-container text-on-warning-container border-b border-warning/20 px-4 md:px-8 py-2 text-xs">
+            <strong>Temporary serverless storage:</strong> Changes made on Vercel are stored in
+            temporary memory/disk and can reset after redeploys or idle restarts until a cloud
+            database is connected.
+          </div>
         )}
 
         {children}
